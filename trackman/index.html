@@ -43,8 +43,18 @@
   .section-h { color: var(--dim); font-size: .85rem; text-transform: uppercase; letter-spacing: 1px;
                margin: 18px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
-          display: flex; flex-direction: column; gap: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+          display: flex; flex-direction: column; }
+  .card .body { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .pic { position: relative; aspect-ratio: 16 / 9; background: var(--panel2); overflow: hidden; }
+  .pic img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .3s; }
+  .pic img.ok { opacity: 1; }
+  .pic .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+             font-size: 2.2rem; color: rgba(255,255,255,.55); }
+  .pic.has .ph { display: none; }
+  .pic .credit { position: absolute; right: 6px; bottom: 5px; font-size: .64rem; color: #fff; text-decoration: none;
+                 background: rgba(0,0,0,.55); padding: 2px 6px; border-radius: 4px; display: none; }
+  .pic.has .credit { display: block; }
   .card h3 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.3; }
   .place { color: var(--dim); font-size: .85rem; }
   .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: auto; }
@@ -146,7 +156,7 @@ function card(c) {
         [1,2,3,4,5].map(n => '<i class="' + (n <= c.difficulty ? 'f' : '') + '"></i>').join('') + '</span>'
     : '<span class="diff"><span class="na">unrated</span></span>';
   const par = c.par ? 'Par ' + c.par : (c.type === 'Par 3' ? 'Par 3 course' : '');
-  return '<div class="card"><h3>' + esc(c.name) + '</h3>' +
+  return '<div class="card">' + picHtml(c) + '<div class="body"><h3>' + esc(c.name) + '</h3>' +
     '<div class="place">' + (c.region === 'Fictional' ? 'Fictional course'
         : esc(c.place === c.country ? c.country : c.place + ', USA') + ' &middot; ' + esc(c.region)) + '</div>' +
     '<div class="meta">' +
@@ -154,7 +164,7 @@ function card(c) {
       '<span class="tag ' + (c.vg === 'VG3' ? 'vg3' : '') + '">' + c.vg + '</span>' +
       '<span class="tag ' + (c.type === 'Par 3' ? 'p3' : '') + '">' + c.holes + ' holes</span>' +
       (par ? '<span class="tag">' + par + '</span>' : '') + dots +
-    '</div></div>';
+    '</div></div></div>';
 }
 
 function sorted(list) {
@@ -187,14 +197,80 @@ function render() {
   const s = document.getElementById('sort').value;
   const groupBy = s === 'region' ? c => c.region : s === 'par' ? c => c.type
                 : s.startsWith('diff') ? c => c.difficulty ? 'Difficulty ' + c.difficulty + ' / 5' : 'Unrated' : null;
-  if (!groupBy) { list.innerHTML = '<div class="grid">' + shown.map(card).join('') + '</div>'; return; }
+  if (!groupBy) { list.innerHTML = '<div class="grid">' + shown.map(card).join('') + '</div>'; watchPics(); return; }
   let html = '', cur = null, buf = [];
   const flush = () => { if (buf.length) html += '<div class="section-h">' + esc(cur) + ' &middot; ' + buf.length +
                         '</div><div class="grid">' + buf.join('') + '</div>'; buf = []; };
   shown.forEach(c => { const g = groupBy(c); if (g !== cur) { flush(); cur = g; } buf.push(card(c)); });
   flush();
   list.innerHTML = html;
+  watchPics();
 }
+
+
+// ---------- Picture previews ----------
+// Order: 1) "image" in courses.json (e.g. a Trackman screenshot in trackman/img/)
+//        2) photo of the real course from Wikipedia, looked up as cards scroll into view
+//        3) coloured placeholder
+const REGION_HUE = { 'US Midwest': 140, 'US Northeast': 200, 'US South': 25, 'US West': 45, 'Canada': 0,
+  'Mexico & Caribbean': 175, 'South America': 95, 'UK & Ireland': 120, 'Nordics': 210, 'Europe': 260,
+  'Middle East': 35, 'Asia': 330, 'Oceania': 185, 'Africa': 15, 'Fictional': 285 };
+const idx = c => courses.indexOf(c);
+function picHtml(c) {
+  const h = REGION_HUE[c.region] ?? 150;
+  return '<div class="pic" data-i="' + idx(c) + '" style="background:linear-gradient(135deg,hsl(' + h +
+    ',35%,22%),hsl(' + ((h + 40) % 360) + ',30%,12%))"><span class="ph">&#9971;</span>' +
+    '<img alt="" loading="lazy"><a class="credit" target="_blank" rel="noopener"></a></div>';
+}
+let picCache = {};
+try { picCache = JSON.parse(localStorage.getItem('tmPics') || '{}'); } catch (e) {}
+const savePics = () => { try { localStorage.setItem('tmPics', JSON.stringify(picCache)); } catch (e) {} };
+
+function cleanName(n) {
+  return n.replace(/\(.*?\)/g, ' ').replace(/\b(GC|CC|G\.C|C\.C\.?|GK|Gk|Golfklubb|Golfclub|Golf Club|Country Club|Course|Links)\b/g, ' ')
+          .replace(/[-–|:,]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+const STOP = new Set(['the','golf','club','course','country','resort','at','and','de','la','of','links','new','old']);
+async function wikiLookup(c) {
+  const q = cleanName(c.name) + ' golf ' + (c.place === c.country ? c.country : c.place);
+  const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3' +
+    '&gsrsearch=' + encodeURIComponent(q) + '&prop=pageimages|description&piprop=thumbnail&pithumbsize=480';
+  const r = await fetch(url); const j = await r.json();
+  const pages = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index);
+  const words = cleanName(c.name).toLowerCase().split(' ').filter(w => w.length > 2 && !STOP.has(w));
+  for (const p of pages) {
+    const t = (p.title + ' ' + (p.description || '')).toLowerCase();
+    const golfy = /golf|links|country club/.test(t);
+    const match = words.length && words.some(w => p.title.toLowerCase().includes(w));
+    if (golfy && match && p.thumbnail) return { src: p.thumbnail.source, credit: 'Wikipedia', link: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.title) };
+  }
+  return null;
+}
+let queue = [], active = 0;
+function pump() {
+  while (active < 4 && queue.length) {
+    const el = queue.shift(); const c = courses[+el.dataset.i]; active++;
+    wikiLookup(c).then(res => { picCache[c.name] = res || 0; savePics(); show(el, res); })
+      .catch(() => {}).finally(() => { active--; pump(); });
+  }
+}
+function show(el, res) {
+  if (!res) return;
+  const img = el.querySelector('img'), a = el.querySelector('a');
+  img.onload = () => { img.classList.add('ok'); el.classList.add('has'); };
+  img.src = res.src;
+  if (res.credit) { a.textContent = res.credit; a.href = res.link || res.src; } else a.remove();
+}
+const io = new IntersectionObserver(entries => entries.forEach(e => {
+  if (!e.isIntersecting) return;
+  io.unobserve(e.target);
+  const el = e.target, c = courses[+el.dataset.i];
+  if (c.image) return show(el, { src: c.image, credit: c.imageCredit || '' });
+  if (c.region === 'Fictional') return;
+  if (c.name in picCache) return show(el, picCache[c.name]);
+  queue.push(el); pump();
+}), { rootMargin: '300px' });
+function watchPics() { queue = []; document.querySelectorAll('.pic').forEach(el => io.observe(el)); }
 
 document.getElementById('q').addEventListener('input', render);
 document.getElementById('sort').addEventListener('change', render);
