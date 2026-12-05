@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackman Course Library</title>
+<style>
+  :root {
+    --bg: #121212; --panel: #1c1c1e; --panel2: #26262a; --line: #34343a;
+    --text: #e8e8ea; --dim: #9a9aa2; --accent: #4fc3f7; --green: #5cdd8b; --gold: #ffc230;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 22px 20px 6px; max-width: 1400px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 1.7rem; letter-spacing: .3px; }
+  h1 span { color: var(--green); }
+  .sub { color: var(--dim); margin-top: 4px; font-size: .92rem; }
+  .controls { position: sticky; top: 0; z-index: 5; background: rgba(18,18,18,.96);
+              backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  .controls-in { max-width: 1400px; margin: 0 auto; padding: 12px 20px; }
+  .row1 { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input[type=search], select { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+         border-radius: 10px; padding: 10px 12px; font-size: 1rem; }
+  input[type=search] { flex: 1 1 260px; min-width: 0; }
+  select { cursor: pointer; }
+  .count { color: var(--dim); font-size: .95rem; white-space: nowrap; }
+  .count b { color: var(--text); }
+  button.reset { background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 10px;
+         padding: 10px 14px; font-size: .95rem; cursor: pointer; }
+  button.reset:hover { color: var(--text); border-color: var(--dim); }
+  .group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .group-label { color: var(--dim); font-size: .78rem; text-transform: uppercase; letter-spacing: .8px;
+         width: 82px; flex: 0 0 82px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px;
+          padding: 7px 13px; font-size: .88rem; cursor: pointer; user-select: none; line-height: 1; }
+  .chip small { color: var(--dim); margin-left: 5px; font-size: .78rem; }
+  .chip:hover { border-color: var(--dim); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #0b1a22; font-weight: 600; }
+  .chip.on small { color: #0b1a22; opacity: .7; }
+  .chip.zero { opacity: .4; }
+  main { max-width: 1400px; margin: 0 auto; padding: 16px 20px 40px; }
+  .section-h { color: var(--dim); font-size: .85rem; text-transform: uppercase; letter-spacing: 1px;
+               margin: 18px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+          display: flex; flex-direction: column; gap: 8px; }
+  .card h3 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.3; }
+  .place { color: var(--dim); font-size: .85rem; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: auto; }
+  .tag { font-size: .74rem; padding: 3px 8px; border-radius: 6px; background: var(--panel2); color: var(--dim); }
+  .tag.vg3 { color: var(--accent); }
+  .tag.new { color: #0b1a22; background: var(--gold); font-weight: 700; }
+  .tag.p3 { color: var(--green); }
+  .diff { display: inline-flex; gap: 3px; margin-left: auto; align-items: center; }
+  .diff i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
+  .diff i.f { background: var(--green); }
+  .diff .na { color: var(--dim); font-size: .74rem; }
+  .empty { color: var(--dim); text-align: center; padding: 60px 0; }
+  footer { color: var(--dim); font-size: .8rem; text-align: center; padding: 0 20px 30px; }
+  @media (max-width: 640px) {
+    .group { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .group::-webkit-scrollbar { display: none; }
+    .chip { white-space: nowrap; }
+    .group-label { flex: 0 0 70px; width: 70px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>&#9971; Trackman <span>Course Library</span></h1>
+  <div class="sub">Every course on our Trackman simulators. Tap the chips to narrow it down.</div>
+</header>
+
+<div class="controls"><div class="controls-in">
+  <div class="row1">
+    <input type="search" id="q" placeholder="Search a course, state or country&hellip;" autocomplete="off">
+    <select id="sort" aria-label="Sort by">
+      <option value="name">Sort: A&ndash;Z</option>
+      <option value="region">Sort: Region</option>
+      <option value="diff-asc">Sort: Easiest first</option>
+      <option value="diff-desc">Sort: Hardest first</option>
+      <option value="par">Sort: Par / holes</option>
+    </select>
+    <button class="reset" id="reset">Clear</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="group" id="g-type"><span class="group-label">Par</span></div>
+  <div class="group" id="g-difficulty"><span class="group-label">Difficulty</span></div>
+  <div class="group" id="g-region"><span class="group-label">Region</span></div>
+  <div class="group" id="g-vg"><span class="group-label">Version</span></div>
+</div></div>
+
+<main id="list"><div class="empty">Loading courses&hellip;</div></main>
+<footer id="foot"></footer>
+
+<script>
+const REGIONS = ['US Midwest', 'US Northeast', 'US South', 'US West', 'Canada', 'Mexico & Caribbean',
+  'South America', 'UK & Ireland', 'Nordics', 'Europe', 'Middle East', 'Asia', 'Oceania', 'Africa', 'Fictional'];
+const TYPES = ['18 holes', '27 holes', 'Short / 9', 'Par 3'];
+const DIFFS = ['1', '2', '3', '4', '5', 'Unrated'];
+const VGS = [['VG3', 'Virtual Golf 3'], ['VG2', 'Virtual Golf 2'], ['new', 'New this month']];
+
+let courses = [];
+const sel = { type: new Set(), difficulty: new Set(), region: new Set(), vg: new Set() };
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const diffKey = c => c.difficulty ? String(c.difficulty) : 'Unrated';
+
+// Does course c pass every chip group except `skip` (used for live counts on chips)?
+function passes(c, skip) {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  if (q && !(c.name + ' ' + c.place + ' ' + c.country + ' ' + c.region).toLowerCase().includes(q)) return false;
+  if (skip !== 'type' && sel.type.size && !sel.type.has(c.type)) return false;
+  if (skip !== 'difficulty' && sel.difficulty.size && !sel.difficulty.has(diffKey(c))) return false;
+  if (skip !== 'region' && sel.region.size && !sel.region.has(c.region)) return false;
+  if (skip !== 'vg' && sel.vg.size) {
+    const ok = [...sel.vg].some(v => v === 'new' ? c.new : c.vg === v);
+    if (!ok) return false;
+  }
+  return true;
+}
+
+function buildChips(groupId, key, items) {
+  const g = document.getElementById(groupId);
+  items.forEach(it => {
+    const [val, label] = Array.isArray(it) ? it : [it, it];
+    const b = document.createElement('button');
+    b.className = 'chip'; b.dataset.key = key; b.dataset.val = val;
+    b.innerHTML = (key === 'difficulty' && val !== 'Unrated' ? val + ' / 5' : esc(label)) + '<small></small>';
+    b.onclick = () => { sel[key].has(val) ? sel[key].delete(val) : sel[key].add(val); render(); };
+    g.appendChild(b);
+  });
+}
+
+function countFor(key, val, c) {
+  if (key === 'type') return c.type === val;
+  if (key === 'difficulty') return diffKey(c) === val;
+  if (key === 'region') return c.region === val;
+  if (key === 'vg') return val === 'new' ? c.new : c.vg === val;
+}
+
+function card(c) {
+  const dots = c.difficulty
+    ? '<span class="diff" title="Difficulty ' + c.difficulty + ' of 5">' +
+        [1,2,3,4,5].map(n => '<i class="' + (n <= c.difficulty ? 'f' : '') + '"></i>').join('') + '</span>'
+    : '<span class="diff"><span class="na">unrated</span></span>';
+  const par = c.par ? 'Par ' + c.par : (c.type === 'Par 3' ? 'Par 3 course' : '');
+  return '<div class="card"><h3>' + esc(c.name) + '</h3>' +
+    '<div class="place">' + (c.region === 'Fictional' ? 'Fictional course'
+        : esc(c.place === c.country ? c.country : c.place + ', USA') + ' &middot; ' + esc(c.region)) + '</div>' +
+    '<div class="meta">' +
+      (c.new ? '<span class="tag new">NEW</span>' : '') +
+      '<span class="tag ' + (c.vg === 'VG3' ? 'vg3' : '') + '">' + c.vg + '</span>' +
+      '<span class="tag ' + (c.type === 'Par 3' ? 'p3' : '') + '">' + c.holes + ' holes</span>' +
+      (par ? '<span class="tag">' + par + '</span>' : '') + dots +
+    '</div></div>';
+}
+
+function sorted(list) {
+  const s = document.getElementById('sort').value;
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const d = c => c.difficulty || null;
+  const cmp = {
+    name: byName,
+    region: (a, b) => REGIONS.indexOf(a.region) - REGIONS.indexOf(b.region) || byName(a, b),
+    'diff-asc': (a, b) => (d(a) ?? 9) - (d(b) ?? 9) || byName(a, b),
+    'diff-desc': (a, b) => (d(b) ?? -1) - (d(a) ?? -1) || byName(a, b),
+    par: (a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type) || (a.par || 99) - (b.par || 99) || byName(a, b),
+  }[s];
+  return [...list].sort(cmp);
+}
+
+function render() {
+  // live counts on every chip
+  document.querySelectorAll('.chip').forEach(b => {
+    const k = b.dataset.key, v = b.dataset.val;
+    const n = courses.filter(c => passes(c, k) && countFor(k, v, c)).length;
+    b.querySelector('small').textContent = n;
+    b.classList.toggle('on', sel[k].has(v));
+    b.classList.toggle('zero', n === 0 && !sel[k].has(v));
+  });
+  const shown = sorted(courses.filter(c => passes(c)));
+  document.getElementById('count').innerHTML = '<b>' + shown.length + '</b> of ' + courses.length + ' courses';
+  const list = document.getElementById('list');
+  if (!shown.length) { list.innerHTML = '<div class="empty">No courses match. Try clearing a chip.</div>'; return; }
+  const s = document.getElementById('sort').value;
+  const groupBy = s === 'region' ? c => c.region : s === 'par' ? c => c.type
+                : s.startsWith('diff') ? c => c.difficulty ? 'Difficulty ' + c.difficulty + ' / 5' : 'Unrated' : null;
+  if (!groupBy) { list.innerHTML = '<div class="grid">' + shown.map(card).join('') + '</div>'; return; }
+  let html = '', cur = null, buf = [];
+  const flush = () => { if (buf.length) html += '<div class="section-h">' + esc(cur) + ' &middot; ' + buf.length +
+                        '</div><div class="grid">' + buf.join('') + '</div>'; buf = []; };
+  shown.forEach(c => { const g = groupBy(c); if (g !== cur) { flush(); cur = g; } buf.push(card(c)); });
+  flush();
+  list.innerHTML = html;
+}
+
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('sort').addEventListener('change', render);
+document.getElementById('reset').onclick = () => {
+  Object.values(sel).forEach(s => s.clear());
+  document.getElementById('q').value = ''; document.getElementById('sort').value = 'name'; render();
+};
+
+buildChips('g-type', 'type', TYPES);
+buildChips('g-difficulty', 'difficulty', DIFFS);
+buildChips('g-region', 'region', REGIONS);
+buildChips('g-vg', 'vg', VGS);
+
+fetch('courses.json', { cache: 'no-cache' })
+  .then(r => r.json())
+  .then(data => {
+    courses = data.courses;
+    document.getElementById('foot').textContent =
+      'Course list: ' + data.source + ' · updated ' + data.updated + '. Difficulty is Trackman’s 1–5 rating where they have published one.';
+    render();
+  })
+  .catch(() => { document.getElementById('list').innerHTML = '<div class="empty">Could not load courses.json.</div>'; });
+</script>
+</body>
+</html>
