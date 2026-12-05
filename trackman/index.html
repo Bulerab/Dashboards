@@ -107,9 +107,11 @@
 <script>
 const REGIONS = ['US Midwest', 'US Northeast', 'US South', 'US West', 'Canada', 'Mexico & Caribbean',
   'South America', 'UK & Ireland', 'Nordics', 'Europe', 'Middle East', 'Asia', 'Oceania', 'Africa', 'Fictional'];
-const TYPES = ['18 holes', '27 holes', 'Short / 9', 'Par 3'];
-const DIFFS = ['1', '2', '3', '4', '5', 'Unrated'];
-const VGS = [['VG3', 'Virtual Golf 3'], ['VG2', 'Virtual Golf 2'], ['new', 'New this month']];
+const TYPES = ['Par 70 & under', 'Par 71', 'Par 72', 'Par 73+', 'Short / 9 holes', 'Par 3 course'];
+const parKey = c => c.type === 'Par 3' ? 'Par 3 course' : c.type !== '18 holes' ? 'Short / 9 holes'
+  : c.par <= 70 ? 'Par 70 & under' : c.par === 71 ? 'Par 71' : c.par === 72 ? 'Par 72' : 'Par 73+';
+const DIFFS = ['1', '2', '3', '4', '5'];
+const VGS = [['VG3', 'Virtual Golf 3'], ['VG2', 'Virtual Golf 2'], ['new', 'New (last 3 months)']];
 
 let courses = [];
 const sel = { type: new Set(), difficulty: new Set(), region: new Set(), vg: new Set() };
@@ -121,7 +123,7 @@ const diffKey = c => c.difficulty ? String(c.difficulty) : 'Unrated';
 function passes(c, skip) {
   const q = document.getElementById('q').value.trim().toLowerCase();
   if (q && !(c.name + ' ' + c.place + ' ' + c.country + ' ' + c.region).toLowerCase().includes(q)) return false;
-  if (skip !== 'type' && sel.type.size && !sel.type.has(c.type)) return false;
+  if (skip !== 'type' && sel.type.size && !sel.type.has(parKey(c))) return false;
   if (skip !== 'difficulty' && sel.difficulty.size && !sel.difficulty.has(diffKey(c))) return false;
   if (skip !== 'region' && sel.region.size && !sel.region.has(c.region)) return false;
   if (skip !== 'vg' && sel.vg.size) {
@@ -144,7 +146,7 @@ function buildChips(groupId, key, items) {
 }
 
 function countFor(key, val, c) {
-  if (key === 'type') return c.type === val;
+  if (key === 'type') return parKey(c) === val;
   if (key === 'difficulty') return diffKey(c) === val;
   if (key === 'region') return c.region === val;
   if (key === 'vg') return val === 'new' ? c.new : c.vg === val;
@@ -155,15 +157,15 @@ function card(c) {
     ? '<span class="diff" title="Difficulty ' + c.difficulty + ' of 5">' +
         [1,2,3,4,5].map(n => '<i class="' + (n <= c.difficulty ? 'f' : '') + '"></i>').join('') + '</span>'
     : '<span class="diff"><span class="na">unrated</span></span>';
-  const par = c.par ? 'Par ' + c.par : (c.type === 'Par 3' ? 'Par 3 course' : '');
+  const yards = c.yards ? c.yards.toLocaleString() + ' yds' : '';
   return '<div class="card">' + picHtml(c) + '<div class="body"><h3>' + esc(c.name) + '</h3>' +
-    '<div class="place">' + (c.region === 'Fictional' ? 'Fictional course'
-        : esc(c.place === c.country ? c.country : c.place + ', USA') + ' &middot; ' + esc(c.region)) + '</div>' +
+    '<div class="place">' + esc(c.region === 'Fictional' ? 'Fictional course' : c.place) +
+      (c.region === 'Fictional' ? '' : ' &middot; ' + esc(c.region)) + '</div>' +
     '<div class="meta">' +
       (c.new ? '<span class="tag new">NEW</span>' : '') +
       '<span class="tag ' + (c.vg === 'VG3' ? 'vg3' : '') + '">' + c.vg + '</span>' +
-      '<span class="tag ' + (c.type === 'Par 3' ? 'p3' : '') + '">' + c.holes + ' holes</span>' +
-      (par ? '<span class="tag">' + par + '</span>' : '') + dots +
+      (c.par ? '<span class="tag ' + (c.type === 'Par 3' ? 'p3' : '') + '">Par ' + c.par + '</span>' : '') +
+      (yards ? '<span class="tag">' + yards + '</span>' : '') + dots +
     '</div></div></div>';
 }
 
@@ -176,7 +178,7 @@ function sorted(list) {
     region: (a, b) => REGIONS.indexOf(a.region) - REGIONS.indexOf(b.region) || byName(a, b),
     'diff-asc': (a, b) => (d(a) ?? 9) - (d(b) ?? 9) || byName(a, b),
     'diff-desc': (a, b) => (d(b) ?? -1) - (d(a) ?? -1) || byName(a, b),
-    par: (a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type) || (a.par || 99) - (b.par || 99) || byName(a, b),
+    par: (a, b) => TYPES.indexOf(parKey(a)) - TYPES.indexOf(parKey(b)) || (a.par || 99) - (b.par || 99) || byName(a, b),
   }[s];
   return [...list].sort(cmp);
 }
@@ -195,7 +197,7 @@ function render() {
   const list = document.getElementById('list');
   if (!shown.length) { list.innerHTML = '<div class="empty">No courses match. Try clearing a chip.</div>'; return; }
   const s = document.getElementById('sort').value;
-  const groupBy = s === 'region' ? c => c.region : s === 'par' ? c => c.type
+  const groupBy = s === 'region' ? c => c.region : s === 'par' ? parKey
                 : s.startsWith('diff') ? c => c.difficulty ? 'Difficulty ' + c.difficulty + ' / 5' : 'Unrated' : null;
   if (!groupBy) { list.innerHTML = '<div class="grid">' + shown.map(card).join('') + '</div>'; watchPics(); return; }
   let html = '', cur = null, buf = [];
@@ -208,69 +210,21 @@ function render() {
 }
 
 
-// ---------- Picture previews ----------
-// Order: 1) "image" in courses.json (e.g. a Trackman screenshot in trackman/img/)
-//        2) photo of the real course from Wikipedia, looked up as cards scroll into view
-//        3) coloured placeholder
+// ---------- Picture previews (Trackman's own course images) ----------
 const REGION_HUE = { 'US Midwest': 140, 'US Northeast': 200, 'US South': 25, 'US West': 45, 'Canada': 0,
   'Mexico & Caribbean': 175, 'South America': 95, 'UK & Ireland': 120, 'Nordics': 210, 'Europe': 260,
   'Middle East': 35, 'Asia': 330, 'Oceania': 185, 'Africa': 15, 'Fictional': 285 };
-const idx = c => courses.indexOf(c);
+let IMG_BASE = '';
 function picHtml(c) {
   const h = REGION_HUE[c.region] ?? 150;
-  return '<div class="pic" data-i="' + idx(c) + '" style="background:linear-gradient(135deg,hsl(' + h +
-    ',35%,22%),hsl(' + ((h + 40) % 360) + ',30%,12%))"><span class="ph">&#9971;</span>' +
-    '<img alt="" loading="lazy"><a class="credit" target="_blank" rel="noopener"></a></div>';
+  const src = c.image || (c.img ? IMG_BASE + c.img + '?tr=w-480' : '');
+  return '<div class="pic" style="background:linear-gradient(135deg,hsl(' + h + ',35%,22%),hsl(' + ((h + 40) % 360) +
+    ',30%,12%))"><span class="ph">&#9971;</span>' +
+    (src ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + esc(src) +
+           '" onload="this.classList.add(\'ok\');this.parentNode.classList.add(\'has\')" onerror="this.remove()">' : '') +
+    '</div>';
 }
-let picCache = {};
-try { picCache = JSON.parse(localStorage.getItem('tmPics') || '{}'); } catch (e) {}
-const savePics = () => { try { localStorage.setItem('tmPics', JSON.stringify(picCache)); } catch (e) {} };
-
-function cleanName(n) {
-  return n.replace(/\(.*?\)/g, ' ').replace(/\b(GC|CC|G\.C|C\.C\.?|GK|Gk|Golfklubb|Golfclub|Golf Club|Country Club|Course|Links)\b/g, ' ')
-          .replace(/[-–|:,]/g, ' ').replace(/\s+/g, ' ').trim();
-}
-const STOP = new Set(['the','golf','club','course','country','resort','at','and','de','la','of','links','new','old']);
-async function wikiLookup(c) {
-  const q = cleanName(c.name) + ' golf ' + (c.place === c.country ? c.country : c.place);
-  const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3' +
-    '&gsrsearch=' + encodeURIComponent(q) + '&prop=pageimages|description&piprop=thumbnail&pithumbsize=480';
-  const r = await fetch(url); const j = await r.json();
-  const pages = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index);
-  const words = cleanName(c.name).toLowerCase().split(' ').filter(w => w.length > 2 && !STOP.has(w));
-  for (const p of pages) {
-    const t = (p.title + ' ' + (p.description || '')).toLowerCase();
-    const golfy = /golf|links|country club/.test(t);
-    const match = words.length && words.some(w => p.title.toLowerCase().includes(w));
-    if (golfy && match && p.thumbnail) return { src: p.thumbnail.source, credit: 'Wikipedia', link: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.title) };
-  }
-  return null;
-}
-let queue = [], active = 0;
-function pump() {
-  while (active < 4 && queue.length) {
-    const el = queue.shift(); const c = courses[+el.dataset.i]; active++;
-    wikiLookup(c).then(res => { picCache[c.name] = res || 0; savePics(); show(el, res); })
-      .catch(() => {}).finally(() => { active--; pump(); });
-  }
-}
-function show(el, res) {
-  if (!res) return;
-  const img = el.querySelector('img'), a = el.querySelector('a');
-  img.onload = () => { img.classList.add('ok'); el.classList.add('has'); };
-  img.src = res.src;
-  if (res.credit) { a.textContent = res.credit; a.href = res.link || res.src; } else a.remove();
-}
-const io = new IntersectionObserver(entries => entries.forEach(e => {
-  if (!e.isIntersecting) return;
-  io.unobserve(e.target);
-  const el = e.target, c = courses[+el.dataset.i];
-  if (c.image) return show(el, { src: c.image, credit: c.imageCredit || '' });
-  if (c.region === 'Fictional') return;
-  if (c.name in picCache) return show(el, picCache[c.name]);
-  queue.push(el); pump();
-}), { rootMargin: '300px' });
-function watchPics() { queue = []; document.querySelectorAll('.pic').forEach(el => io.observe(el)); }
+function watchPics() {}
 
 document.getElementById('q').addEventListener('input', render);
 document.getElementById('sort').addEventListener('change', render);
@@ -287,9 +241,9 @@ buildChips('g-vg', 'vg', VGS);
 fetch('courses.json', { cache: 'no-cache' })
   .then(r => r.json())
   .then(data => {
-    courses = data.courses;
+    courses = data.courses; IMG_BASE = data.imageBase || '';
     document.getElementById('foot').textContent =
-      'Course list: ' + data.source + ' · updated ' + data.updated + '. Difficulty is Trackman’s 1–5 rating where they have published one.';
+      'Courses, difficulty (1–5), par, yardage and pictures from the ' + data.source + ' · updated ' + data.updated + '.';
     render();
   })
   .catch(() => { document.getElementById('list').innerHTML = '<div class="empty">Could not load courses.json.</div>'; });
