@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="base.css?v=1">
-<link rel="stylesheet" href="midnight.css?v=12">
+<link rel="stylesheet" href="midnight.css?v=13">
 <link rel="stylesheet" href="gold.css?v=1">
 </head>
 <body data-page="gold">
@@ -44,15 +44,14 @@
     <div class="hot-strip" id="hotstrip"></div>
   </div>
   <div class="card">
-    <div class="card-head"><h2>Glyphs &amp; marks</h2>
+    <div class="card-head"><h2>Glyphs &amp; Marks</h2>
       <div class="gc-tools">
         <div class="filters" id="gc-filters">
           <button type="button" class="chip on" data-gf="profit">Making gold</button>
           <button type="button" class="chip" data-gf="sells" title="Profitable and selling at least 3 a day across the region (TSM)">Sells well</button>
           <button type="button" class="chip" data-gf="known">All known</button>
-          <button type="button" class="chip" data-gf="learn" title="Recipes the scribe doesn't know yet that would make gold">Worth learning</button>
+          <button type="button" class="chip" data-gf="learn" title="Recipes the scribe doesn't know yet: worth learning first, then the rest, with where to get each">Unlearned</button>
         </div>
-        <div class="filters" id="gc-types"><button type="button" class="chip on" data-gt="">Both</button><button type="button" class="chip" data-gt="Glyph">Glyphs</button><button type="button" class="chip" data-gt="Mark">Marks</button></div>
         <select id="gc-sort"><option value="profit">Best profit</option><option value="day">Profit per day (profit × sold/day)</option><option value="sold">Sells most</option><option value="margin">Best margin</option><option value="name">Name</option></select>
         <input type="search" id="gc-search" placeholder="Search" autocomplete="off">
       </div></div>
@@ -99,6 +98,10 @@
 
   <section data-view="mats">
   <div class="card">
+    <div class="card-head"><h2>Mill, make inks &amp; sell</h2><span class="hint">Inks Cõdes can make that sell for more than the herbs and pigments cost. Costs use the cheapest way to get each pigment.</span></div>
+    <div id="inkplay"></div>
+  </div>
+  <div class="card">
     <div class="card-head"><h2>Inks: craft, buy or trade</h2><span class="hint" id="inks-note">Cheapest of the Auction House, crafting from the cheapest pigment, and the ink trader (Umbral Ink). Recipe costs use the cheapest.</span></div>
     <div class="table-wrap" id="inks"></div>
   </div>
@@ -114,7 +117,7 @@
   </section>
 </div>
 <div id="toast"></div>
-<script src="shell.js?v=4"></script>
-<script src="gold.js?v=7"></script>
+<script src="shell.js?v=5"></script>
+<script src="gold.js?v=8"></script>
 </body>
 </html>

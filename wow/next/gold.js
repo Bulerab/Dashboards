@@ -81,15 +81,20 @@ const FILTER_FIELDS = [
   { k: 'deProfit', label: 'Disenchant profit at least', step: '10', unit: 'g' },
 ];
 let filters = { hot: {}, makers: {}, crafts: {} };
-const CRAFT_DEFAULTS = { soldPerDay: 10, profit: 200, margin: 100 };   // Other professions: sold/day 10+, profit 200g+, margin 100%+
-try { const f = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'); ['hot', 'makers'].forEach(k => { if (f[k]) filters[k] = f[k]; });
-  filters.crafts = f.craftsV2 || Object.assign({}, CRAFT_DEFAULTS); } catch (e) { filters.crafts = Object.assign({}, CRAFT_DEFAULTS); }
-const saveFilters = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({ hot: filters.hot, makers: filters.makers, craftsV2: filters.crafts })); } catch (e) { /* storage blocked */ } };
+const CRAFT_DEFAULTS = {};   // Other professions start at "any" for every filter
+/* Each Other professions category keeps its own filters (and shows the ones that matter for it) */
+const CRAFT_FILTERS = { money: ['soldPerDay', 'profit', 'margin', 'saleRate'], regular: ['soldPerDay', 'profit', 'margin', 'saleRate'],
+  shuffle: ['deProfit', 'soldPerDay', 'price'], Mount: ['profit', 'price', 'soldPerDay'], Transmog: ['profit', 'price', 'soldPerDay', 'saleRate'],
+  Pet: ['profit', 'price', 'soldPerDay'], all: ['soldPerDay', 'profit', 'margin', 'saleRate', 'price', 'deProfit'] };
+let craftsBy = {};
+try { const f = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'); ['hot', 'makers'].forEach(k => { if (f[k]) filters[k] = f[k]; }); craftsBy = f.craftsBy || {}; } catch (e) { craftsBy = {}; }
+filters.crafts = craftsBy.money = craftsBy.money || {};
+const saveFilters = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({ hot: filters.hot, makers: filters.makers, craftsBy })); } catch (e) { /* storage blocked */ } };
 /** Filter panel above a table: one "at least" box per field, saved in this browser. */
 function filterBar(table, keys, defaults) {
   const box = k => { const f = FILTER_FIELDS.find(x => x.k === k);
-    return `<label class="fb-f"><span>${f.label.replace(' at least', '')}</span><span class="fb-in"><em>&ge;</em><input type="number" data-ftable="${table}" data-fk="${k}" step="${f.step}" value="${filters[table][k] ?? ''}" placeholder="any">${f.unit ? `<i>${f.unit}</i>` : ''}</span></label>`; };
-  return `<div class="fbar">${keys.map(box).join('')}<div class="fb-btns">${defaults ? `<button type="button" class="copy" data-freset="${table}">Defaults</button>` : ''}<button type="button" class="copy" data-fclear="${table}">Show all</button><span class="fcount" id="${table}-count"></span></div></div>`;
+    return `<label class="fb-f"><span>${f.label.replace(' at least', '').replace('AH price', 'Sell price').replace('Profit', 'Profit each')}</span><span class="fb-in"><em>&ge;</em><input type="number" data-ftable="${table}" data-fk="${k}" step="${f.step}" value="${filters[table][k] ?? ''}" placeholder="any">${f.unit ? `<i>${f.unit}</i>` : ''}</span></label>`; };
+  return `<div class="fbar"><div class="fb-grid">${keys.map(box).join('')}</div><div class="fb-btns"><button type="button" class="copy" data-fclear="${table}">Clear filters</button><span class="fcount" id="${table}-count"></span></div></div>`;
 }
 const filterOn = t => FILTER_FIELDS.some(f => filters[t][f.k] != null && filters[t][f.k] !== '');
 function passes(table, row) {
@@ -517,7 +522,13 @@ function crafterCards(d) {
         <div class="prof-sub"><span>${cur.recipes} recipes known</span>${p.tiers.length > 1 ? `<button type="button" class="tier-toggle">All ${p.tiers.length} expansions</button>` : '<span></span>'}</div>
         <div class="tiers">${tiers}</div></div>`;
     }).join('') : `<p class="empty">${esc(c.note || 'No professions')}</p>`;
-    return `<div class="gcrafter"><div class="char-name">${esc(c.name)}</div>${profs}</div>`;
+    const best = (c.name === d.character ? d.recipes.filter(r => r.known && r.type !== 'Reagent').map(r => ({ name: r.name, id: r.id, profit: r.profit, sd: r.soldPerDay }))
+      : ((CRAFTS && CRAFTS.crafts) || []).filter(x => String(x.who).split(/,\s*/).includes(c.name)).map(x => ({ name: x.name, id: x.id, profit: bestProfit(x), sd: x.soldPerDay })))
+      .filter(x => x.profit != null && x.profit > 0 && (x.sd || 0) >= 1).sort((a, b) => b.profit * Math.min(b.sd, 20) - a.profit * Math.min(a.sd, 20)).slice(0, 3);
+    const recipes = c.professions.reduce((n, p) => n + p.tiers.reduce((m, t) => m + (t.recipes || 0), 0), 0);
+    const gather = c.professions.filter(p => /Herbalism|Mining|Skinning|Fishing/.test(p.name)).map(p => p.name);
+    return `<div class="gcrafter"><div class="gc-hd"><div class="char-name">${esc(c.name)}</div><span class="hint">${int(recipes)} recipes known${gather.length ? ' &middot; gathers: ' + esc(gather.join(', ')) : ''}</span></div>${profs}
+      <div class="gc-best"><div class="st-sec">Best to craft right now</div>${best.length ? best.map(x => `<div class="gc-bx">${icoFor(x.id)}<span>${esc(x.name)}</span><b class="pos">${g(x.profit)}</b><em>${num1(x.sd)}/day</em></div>`).join('') : '<p class="empty" style="margin:4px 0">Nothing profitable that sells daily.</p>'}</div></div>`;
   }).join('');
 }
 
@@ -546,20 +557,19 @@ function craftsTable(bodyOnly) {
   const sells = x => (x.soldPerDay || 0) > 0 || (x.deProfit != null && x.deProfit > 0);
   list.sort((a, b) => (sells(b) - sells(a)) || ((bestProfit(b) ?? -1e12) - (bestProfit(a) ?? -1e12)));
   const shown = list.slice(0, CRAFT_SHOW);
+  const de = craftCat === 'shuffle' || craftCat === 'all';
   const rows = shown.map(x => `<tr class="${bestProfit(x) != null && bestProfit(x) >= DATA.threshold ? 'hit' : ''}">
-    <td>${itemLink(x.id, x.name)}${x.unpriced ? `<span class="warn-ic" title="${x.unpriced} reagent(s) have no price">&#9888;</span>` : ''}${x.vendorUsed ? `<span class="dim" title="${x.vendorUsed} reagent(s) priced at the vendor"> (v)</span>` : ''}
-      <div class="sub">${esc(x.prof)} · ${esc(x.who)}</div></td>
-    <td>${esc(x.cat)}${x.binds === 'Soulbound' ? '<div class="sub">Soulbound</div>' : ''}</td><td class="dim">${esc(x.exp)}</td>
-    <td class="num">${g(x.cost)}</td><td class="num">${x.price == null ? '<span class="dim">not listed</span>' : g(x.price)}${x.priceSrc === 'TSM avg sale' ? `<div class="sub" title="Priced at TSM's average sale price because the cheapest listing${x.lowest != null ? ' (' + g(x.lowest) + ')' : ''} is higher">avg sale${x.lowest != null ? ' · listed ' + g(x.lowest) : ''}</div>` : ''}</td><td class="num">${int(x.listed)}</td>
-    <td class="num">${x.soldPerDay == null || x.soldPerDay === 0 ? '<span class="dim" title="No sales in TSM\'s region data, so the price is just a listing">none</span>' : num1(x.soldPerDay)}</td><td class="num">${x.saleRate == null ? '' : pct1(x.saleRate)}</td>
-    <td class="num ${profitCls(x.profit)}">${g(x.profit)}</td><td class="num ${profitCls(x.margin)}">${pct(x.margin)}</td>
-    <td class="num">${g(x.de)}</td><td class="num ${profitCls(x.deProfit)}">${g(x.deProfit)}</td>${addCell('c:' + x.rid)}</tr>`).join('');
-  const head = `<tr><th>Item</th><th>Kind</th><th>Expansion</th><th class="num">Cost to craft</th><th class="num" title="The cheapest listing, or TSM's average sale price when that is lower">Sell price</th><th class="num">Listed</th>`
+    <td class="ci">${icoFor(x.id)}<div>${itemLink(x.id, x.name)}${x.unpriced ? `<span class="warn-ic" title="${x.unpriced} reagent(s) have no price">&#9888;</span>` : ''}
+      <div class="sub">${esc(x.who)} &middot; ${esc(x.prof)} &middot; ${esc(x.cat)} &middot; ${esc(x.exp)}${x.binds === 'Soulbound' ? ' &middot; Soulbound' : ''}</div></div></td>
+    <td class="num">${g(x.cost)}</td><td class="num">${x.price == null ? '<span class="dim">not listed</span>' : g(x.price)}${x.priceSrc === 'TSM avg sale' ? `<div class="sub">avg sale</div>` : ''}</td>
+    <td class="num">${x.soldPerDay == null || x.soldPerDay === 0 ? '<span class="dim">none</span>' : num1(x.soldPerDay)}</td><td class="num">${x.saleRate == null ? '' : pct1(x.saleRate)}</td>
+    <td class="num ${profitCls(x.profit)}"><b>${g(x.profit)}</b></td><td class="num ${profitCls(x.margin)}">${pct(x.margin)}</td>
+    ${de ? `<td class="num">${g(x.de)}</td><td class="num ${profitCls(x.deProfit)}">${g(x.deProfit)}</td>` : ''}${addCell('c:' + x.rid)}</tr>`).join('');
+  const head = `<tr><th>Item</th><th class="num">Cost</th><th class="num" title="The cheapest listing, or TSM's average sale price when that is lower">Sell price</th>`
     + `<th class="num" title="TSM: average sold per day across the US region">Sold/day</th><th class="num" title="TSM: share of auctions that sell">Sale rate</th>`
-    + `<th class="num">Profit each</th><th class="num">Margin</th><th class="num" title="Expected materials from disenchanting one, after the AH cut (best guess)">Disenchant value</th>`
-    + `<th class="num" title="Disenchant value minus the cost to craft">Disenchant profit</th><th>Add to list</th></tr>`;
-  if (!document.querySelector('#craft-filters .fbar')) $('craft-filters').innerHTML = filterBar('crafts', ['soldPerDay', 'profit', 'margin', 'saleRate', 'price', 'deProfit'], CRAFT_DEFAULTS);
-  putTable('crafts', head, rows || emptyRow(13), bodyOnly);
+    + `<th class="num">Profit each</th><th class="num">Margin</th>${de ? '<th class="num" title="Expected materials from disenchanting one, after the AH cut">Disenchant</th><th class="num">DE profit</th>' : ''}<th>Add</th></tr>`;
+  if (!document.querySelector('#craft-filters .fbar')) $('craft-filters').innerHTML = filterBar('crafts', CRAFT_FILTERS[craftCat] || CRAFT_FILTERS.all);
+  putTable('crafts', head, rows || emptyRow(de ? 10 : 8), bodyOnly);
   $('crafts-count').textContent = filterOn('crafts') ? `${list.length} of ${before} match` : `${before} shown`;
   $('crafts-note').textContent = `${list.length} recipes${list.length > CRAFT_SHOW ? ` (showing the best ${CRAFT_SHOW})` : ''} · ${c.status}`;
 }
@@ -577,7 +587,7 @@ async function loadCrafts() {
     if (!CRAFTS) { try { CRAFTS = JSON.parse(localStorage.getItem('wowSaved_crafts') || 'null'); } catch (er) { /* none */ } }
     if (!CRAFTS) { $('crafts').innerHTML = '<p class="empty">Other professions could not be loaded: ' + esc(e.message) + '</p>'; return; }
   }
-  if (DATA) { calcIndex = buildIndex(DATA); craftsTable(false); renderCalc(); planCard(DATA); }
+  if (DATA) { calcIndex = buildIndex(DATA); craftsTable(false); renderCalc(); planCard(DATA); crafterCards(DATA); }
 }
 
 /* ------------------------------------------------------------------ render & load */
@@ -587,7 +597,7 @@ function render(d, live, when) {
   $('src').textContent = live ? 'Live' : 'Saved copy';
   $('when').textContent = `Prices from ${d.generated} · page loaded ${when}`;
   if (d.character) $('sub').textContent = `${d.character}'s Inscription glyphs and marks, priced from the Auction House every 2 hours`;
-  glance(d); setupCalc(d); hotStrip(d); scribeCards(d); planCard(d); inksTable(d); pigmentsTable(d); crafterCards(d);
+  glance(d); setupCalc(d); hotStrip(d); scribeCards(d); planCard(d); inksTable(d); pigmentsTable(d); inkPlay(d); crafterCards(d);
   if (CRAFTS) craftsTable(false);
 }
 
@@ -689,7 +699,8 @@ document.addEventListener('input', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-fclear]');
   if (!b || !DATA) return;
-  const t = b.dataset.fclear; filters[t] = {};
+  const t = b.dataset.fclear;
+  if (t === 'crafts') { Object.keys(filters.crafts).forEach(k => delete filters.crafts[k]); } else filters[t] = {};
   if (t === 'crafts') document.querySelectorAll('[data-ftable="crafts"]').forEach(x => { x.value = ''; });
   saveFilters();
   redrawTable(t, false);
@@ -763,9 +774,21 @@ const icoFor = id => itemIcon(id).replace('<span class="gi">', `<span class="gi"
 
 /* ---------- Glyphs & marks as cards */
 let gcFilter = 'profit', gcType = '', gcSort = 'profit', gcSearch = '', gcShow = 48;
+/* Where each unlearned technique comes from (warcraft.wiki.gg, checked 2026-12-23). Anything missing links to Wowhead. */
+const LEARN = {
+  'Glyph of the Tides': 'Drops from Lady Jaina Proudmoore in Battle of Dazar\'alor (Proudmoore Strongbox). Solo the old raid.',
+  "Glyph of Storm's Wake": "Comes from Storm's Wake Supplies (Battle for Azeroth reputation boxes).",
+  'Glyph of the Cold Waves': 'Comes from Ankoan Supplies or Unshackled Supplies (Nazjatar reputation boxes).',
+  'Glyph of the Heaved Armament': 'Sold by Scridorsa the Chiseler in Zaralek Cavern.',
+  'Glyph of the Lunar Chameleon': "Sold by Mythrin'dir in the Emerald Dream.",
+  'Mark of the Auric Dreamstag': 'Looted from Dreamseed Caches in the Emerald Dream.',
+  "Glyph of the Shath'Yar": "In the Vault of the Black Empire in Ny'alotha, the Waking City (old raid).",
+  'Glyph of the Strix': "Sold by Lyrendal in Dornogal for 150 Artisan's Acuity."
+};
+const learnHtml = r => `<div class="gc-learn"><b>How to get it:</b> ${esc(LEARN[r.name] || 'Not listed yet.')} <a href="https://www.wowhead.com/search?q=${encodeURIComponent('Technique: ' + r.name)}" target="_blank" rel="noopener">Wowhead &rsaquo;</a></div>`;
 function scribeCards(d) {
   let list = d.recipes.filter(r => r.type !== 'Reagent');
-  if (gcFilter === 'learn') list = list.filter(r => !r.known && r.profit != null && r.profit > 0);
+  if (gcFilter === 'learn') list = list.filter(r => !r.known);
   else {
     list = list.filter(r => r.known);
     if (gcFilter === 'profit') list = list.filter(r => r.profit != null && r.profit > 0);
@@ -777,14 +800,21 @@ function scribeCards(d) {
   const key = { profit: r => r.profit ?? -1e12, day: perDay, sold: r => r.soldPerDay ?? -1, margin: r => r.margin ?? -1e12 }[gcSort];
   list.sort(gcSort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => key(b) - key(a));
   const shown = list.slice(0, gcShow);
-  $('scribe').innerHTML = shown.length ? shown.map(r => {
+  const card = r => {
     const hit = r.profit != null && r.profit >= d.threshold;
     return `<div class="gc ${profitCls(r.profit)}${hit ? ' hit' : ''}">
       <div class="gc-top">${icoFor(r.id)}<div class="gc-n">${itemLink(r.id, r.name)}<div class="gc-tags">${typeTag(r.type)}${r.known ? '' : '<span class="tag">Not learned</span>'}<span class="dim">${esc(r.exp || '')}</span>${r.unpriced ? `<span class="warn-ic" title="${r.unpriced} reagent(s) have no AH price and count as free">&#9888;</span>` : ''}</div></div></div>
       <div class="gc-profit"><span>Profit each</span><b class="${profitCls(r.profit)}">${r.profit == null ? '—' : g(r.profit)}</b><small>${r.margin == null ? '' : pct(r.margin) + ' margin'}</small></div>
       <div class="gc-stats"><span>Sold/day<b>${r.soldPerDay == null ? '—' : num1(r.soldPerDay)}</b></span><span>Sale rate<b>${r.saleRate == null ? '—' : pct1(r.saleRate)}</b></span><span>AH price<b>${r.price == null ? '—' : g(r.price)}</b></span><span>Cost<b>${g(r.cost) || '—'}</b></span><span>Listed<b>${int(r.listed) || '0'}</b></span></div>
-      ${r.known ? `<div class="gc-add"><input type="number" class="add-qty" min="1" max="10000" value="${planQty(r)}" aria-label="How many"><button type="button" class="copy add-btn" data-add="r:${r.rid}">Add to list</button></div>` : '<div class="gc-add dim">Learn the recipe to craft it</div>'}
-    </div>`; }).join('') : '<p class="empty">Nothing matches.</p>';
+      ${r.known ? '' : learnHtml(r)}${r.known ? `<div class="gc-add"><input type="number" class="add-qty" min="1" max="10000" value="${planQty(r)}" aria-label="How many"><button type="button" class="copy add-btn" data-add="r:${r.rid}">Add to list</button></div>` : ''}
+    </div>`; };
+  if (gcFilter === 'learn') {
+    const worth = list.filter(r => r.profit != null && r.profit > 0), rest = list.filter(r => !(r.profit != null && r.profit > 0));
+    $('scribe').innerHTML = `<div class="gc-sec">Worth learning <span class="hint">makes gold at today's prices</span></div>${worth.length ? worth.map(card).join('') : '<p class="empty">Nothing unlearned makes gold right now.</p>'}
+      <div class="gc-sec">Other unlearned <span class="hint">no profit right now, or no price yet</span></div>${rest.map(card).join('') || '<p class="empty">None.</p>'}`;
+    $('scribe-more').innerHTML = ''; return;
+  }
+  $('scribe').innerHTML = shown.length ? shown.map(card).join('') : '<p class="empty">Nothing matches.</p>';
   $('scribe-more').innerHTML = list.length > gcShow ? `<button type="button" class="mc-more" data-gcmore>Show ${Math.min(48, list.length - gcShow)} more of ${list.length - gcShow}</button>` : `<p class="hint" style="margin:8px 2px 0">${list.length} recipe${list.length === 1 ? '' : 's'} &middot; profit is after the ${Math.round(d.ahCut * 100)}% AH cut &middot; sold/day and sale rate are TSM region data</p>`;
 }
 function hotStrip(d) {
@@ -798,22 +828,24 @@ function hotStrip(d) {
 }
 
 /* ---------- Today's craft plan: known recipes that make gold and sell, with a sensible amount of each */
-const planQty = r => { const sd = r.soldPerDay || 0; return Math.max(1, Math.min(20, Math.round(sd / 10) || 1)); };
+const planQty = r => Math.max(1, Math.min(50, Math.ceil((r.soldPerDay || 0) * 0.2)));   // 20% of a day's sales, rounded up
+const planOk = r => (r.soldPerDay || 0) * 0.2 >= 1;
 let planOff = new Set();
 function planList(d) {
-  const ins = d.recipes.filter(r => r.known && r.type !== 'Reagent' && r.profit != null && r.profit > 0 && (r.soldPerDay || 0) >= 1 && !(r.margin > 20 && (r.saleRate || 0) < 0.3))
+  const ins = d.recipes.filter(r => r.known && r.type !== 'Reagent' && r.profit != null && r.profit > 0 && planOk(r) && !(r.margin > 20 && (r.saleRate || 0) < 0.3))
     .map(r => ({ key: 'r:' + r.rid, r, prof: 'Inscription', qty: planQty(r), each: r.profit }));
   // A listing at 100× the cost of a cheap consumable is a bait price, not a sale: leave those out
   const bait = x => x.margin != null && x.margin > 20 && !/Mount|Pet|Transmog/.test(x.cat || '') && (x.saleRate || 0) < 0.3;
-  const oth = (CRAFTS ? CRAFTS.crafts : []).filter(x => !bait(x) && bestProfit(x) != null && bestProfit(x) >= d.threshold && ((x.soldPerDay || 0) >= 0.5 || (x.deProfit || 0) > 0))
-    .map(x => ({ key: 'c:' + x.rid, r: x, prof: x.prof + ' · ' + x.who, qty: 1, each: bestProfit(x), de: x.deProfit != null && x.deProfit === bestProfit(x) }));
+  const oth = (CRAFTS ? CRAFTS.crafts : []).filter(x => !bait(x) && bestProfit(x) != null && bestProfit(x) > 0 && planOk(x))
+    .map(x => ({ key: 'c:' + x.rid, r: x, prof: x.prof + ' · ' + x.who, qty: planQty(x), each: bestProfit(x), de: x.deProfit != null && x.deProfit === bestProfit(x) }));
   const score = p => p.each * p.qty * Math.min(1, (p.r.saleRate || 0.3) * 2);
   return ins.concat(oth).sort((a, b) => score(b) - score(a)).slice(0, 12);
 }
 function planCard(d) {
   const list = planList(d);
   if (!list.length) { $('plan').innerHTML = '<p class="empty">Nothing worth crafting at today\'s prices.</p>'; return; }
-  const total = list.filter(p => !planOff.has(p.key)).reduce((s, p) => s + p.each * p.qty, 0);
+  const on = list.filter(p => !planOff.has(p.key));
+  const total = on.reduce((s, p) => s + p.each * p.qty, 0), cost = on.reduce((s, p) => s + (p.r.cost || 0) * p.qty, 0);
   $('plan').innerHTML = `<div class="pl-list">${list.map(p => `<label class="pl-row${planOff.has(p.key) ? ' off' : ''}">
       <input type="checkbox" data-plan="${esc(p.key)}"${planOff.has(p.key) ? '' : ' checked'}>${icoFor(p.r.id)}
       <span class="pl-n">${itemLink(p.r.id, p.r.name)}<small>${esc(p.prof)}${p.de ? ' · disenchant it' : ''}</small></span>
@@ -821,14 +853,14 @@ function planCard(d) {
       <span class="pl-s"><small>Each</small><b class="pos">${g(p.each)}</b></span>
       <span class="pl-q">× <input type="number" class="pl-qty" data-planqty="${esc(p.key)}" min="1" max="200" value="${p.qty}"></span>
       <span class="pl-s pl-t"><small>If all sell</small><b class="pos">${g(p.each * p.qty)}</b></span></label>`).join('')}</div>
-    <div class="pl-foot"><span>Ticked: <b class="pos">${g(total)}</b> profit if everything sells</span>
+    <div class="pl-foot"><div class="pl-tot"><span><small>Buy &amp; craft</small><b>${g(Math.round(cost))}</b></span><span class="op">+</span><span><small>Profit</small><b class="pos">${g(Math.round(total))}</b></span><span class="op">=</span><span><small>Sells for (after AH cut)</small><b>${g(Math.round(cost + total))}</b></span></div>
       <button type="button" class="copy" data-planadd>Add ticked to shopping list</button><button type="button" class="copy" data-planreplace>Replace shopping list with this plan</button></div>`;
 }
 function planPicked() {
   return [...document.querySelectorAll('[data-plan]')].filter(x => x.checked).map(x => ({ key: x.dataset.plan, qty: clampQty((document.querySelector(`[data-planqty="${CSS.escape(x.dataset.plan)}"]`) || {}).value) }));
 }
 document.addEventListener('change', e => {
-  if (e.target.dataset && e.target.dataset.plan) { e.target.checked ? planOff.delete(e.target.dataset.plan) : planOff.add(e.target.dataset.plan); e.target.closest('.pl-row').classList.toggle('off', !e.target.checked); }
+  if (e.target.dataset && e.target.dataset.plan) { e.target.checked ? planOff.delete(e.target.dataset.plan) : planOff.add(e.target.dataset.plan); if (DATA) planCard(DATA); }
 });
 document.addEventListener('click', e => {
   if (!DATA) return;
@@ -896,7 +928,7 @@ const rk = r => (r ? `<span class="rk rk${r}">R${r}</span>` : '');
 function renderShuffles() {
   const M = MARKET; if (!M) return;
   const cut = M.ahCut || 0.05, groups = [...new Set(M.shuffles.map(s => s.group))];
-  $('shuf-groups').innerHTML = ['all'].concat(groups).map(gp => `<button type="button" class="chip${gp === shufGroup ? ' on' : ''}" data-sgroup="${esc(gp)}">${gp === 'all' ? 'Best of each' : esc(gp)}</button>`).join('');
+  $('shuf-groups').innerHTML = ['all'].concat(groups).map(gp => `<button type="button" class="chip${gp === shufGroup ? ' on' : ''}" data-sgroup="${esc(gp)}">${gp === 'all' ? 'Summary' : esc(gp)}</button>`).join('');
   $('shuf-note').innerHTML = `Prices ${esc(M.generated || '')} &middot; outputs sold after the ${Math.round(cut * 100)}% AH cut &middot; average yields from the Gold Goblin Club sheet (edit them on the gold sheet's Shuffles tab)`;
   const all = M.shuffles.map(s => Object.assign({ s }, shuffleCalc(s, cut)));
   const VERD = { go: ['Worth it', 'go'], even: ['Break even', 'even'], skip: ['Skip', 'skip'], none: ['Needs prices', 'none'] };
@@ -908,6 +940,16 @@ function renderShuffles() {
       <div class="sf-sum"><span>Cost <b>${g(x.cost)}</b></span><span>Sells for <b>${g(x.value)}</b></span><span>Profit per craft <b class="${profitCls(x.profit)}">${g(x.profit)}</b></span><span>Per 100 crafts <b class="${profitCls(x.profit)}">${g(x.profit * 100)}</b></span></div>
       ${x.missIn.length ? `<div class="sf-note">No AH price for ${esc(x.missIn.join(', '))}, counted as free.</div>` : ''}${s.note ? `<div class="sf-note">${esc(s.note)}</div>` : ''}</div>`; };
   const ord = (a, b) => (b.verdict !== 'none') - (a.verdict !== 'none') || b.profit - a.profit;
+  if (shufGroup === 'all') {   // Summary: only what makes gold, by profession and who can do it
+    const PROF = { Prospecting: 'Jewelcrafting', Crushing: 'Jewelcrafting', Prisms: 'Jewelcrafting', Transmutations: 'Alchemy', 'Recycling (Engineering)': 'Engineering', 'Shatter (Enchanting)': 'Enchanting' };
+    const toonsWith = p => ((DATA && DATA.crafters) || []).filter(c => c.professions.some(x => x.name === p)).map(c => c.name);
+    const go = all.filter(x => x.verdict === 'go').sort(ord);
+    const profs = [...new Set(go.map(x => PROF[x.s.group] || x.s.group))];
+    $('shuffles').innerHTML = profs.length ? profs.map(p => `<div class="sf-group"><div class="sf-gh"><h3>${esc(p)}</h3><span class="hint">${toonsWith(p).length ? esc(toonsWith(p).join(', ')) : 'no crafter listed'}</span></div>
+      <div class="sf-grid">${go.filter(x => (PROF[x.s.group] || x.s.group) === p).map(row).join('')}</div></div>`).join('')
+      : '<p class="empty">Nothing makes gold right now. Check again after the next price update.</p>';
+    return;
+  }
   let html = '';
   (shufGroup === 'all' ? groups : [shufGroup]).forEach(gp => {
     const list = all.filter(x => x.s.group === gp).sort(ord);
@@ -925,9 +967,12 @@ function renderFarming() {
   const rows = M.farming.map(f => { const p = mPrice(f.m), trend = f.m && f.m.mv && f.m.h ? f.m.mv / f.m.h - 1 : null;
     return Object.assign({}, f, { price: p, gph: p == null ? null : p * f.perHour * (1 - cut), trend, sd: f.m ? f.m.sd : null }); });
   const tot = c => rows.filter(r => r.cat === c).reduce((s, r) => s + (r.gph || 0), 0);
+  const FPROF = { Herbalism: 'Herbalism', Mining: 'Mining', Skinning: 'Skinning', Fishing: 'Fishing' };
+  const toonsWith = p => ((DATA && DATA.crafters) || []).filter(x => x.professions.some(y => y.name === p)).map(x => x.name);
   $('farming').innerHTML = cats.sort((a, b) => tot(b) - tot(a)).map((c, i) => {
+    const tw = FPROF[c] ? toonsWith(FPROF[c]) : [];
     const list = rows.filter(r => r.cat === c).sort((a, b) => (b.gph || 0) - (a.gph || 0));
-    return `<div class="fm${i === 0 ? ' top' : ''}"><div class="fm-h"><h3>${esc(c)}</h3><div class="fm-gph"><small>about</small><b>${g(Math.round(tot(c)))}</b><small>per hour</small></div></div>
+    return `<div class="fm${i === 0 ? ' top' : ''}"><div class="fm-h"><div><h3>${esc(c)}</h3><div class="fm-toons">${FPROF[c] ? (tw.length ? tw.map(n => `<span>${esc(n)}</span>`).join('') : '<em>No character with ' + esc(FPROF[c]) + ' yet</em>') : '<em>Any character</em>'}</div></div><div class="fm-gph"><small>about</small><b>${g(Math.round(tot(c)))}</b><small>per hour</small></div></div>
       <div class="fm-rows"><div class="fm-r fm-head"><span>Item</span><span>Price</span><span title="TSM market value vs its 30-day average">Trend</span><span title="Sold per day across the region (TSM)">Sold/day</span><span title="Your estimate: edit on the gold sheet's Farming tab">Per hour</span><span>Gold/hr</span></div>
       ${list.map(r => `<div class="fm-r"><span class="fm-n">${icoFor(r.id)}${esc(r.n)}</span><span>${r.price == null ? '—' : g(r.price)}</span>
         <span class="tr ${r.trend == null ? '' : r.trend > 0.03 ? 'up' : r.trend < -0.03 ? 'down' : 'flat'}">${r.trend == null ? '—' : (r.trend > 0.03 ? '&#9650; ' : r.trend < -0.03 ? '&#9660; ' : '&#9654; ') + Math.abs(Math.round(r.trend * 100)) + '%'}</span>
@@ -960,6 +1005,20 @@ document.addEventListener('click', e => {
   document.querySelectorAll(`[data-ftable="${t}"]`).forEach(x => { x.value = filters[t][x.dataset.fk] ?? ''; });
   redrawTable(t, false);
 });
+/* ---------- Inks worth making: mill herbs (or buy pigment), craft the ink, sell it */
+function inkPlay(d) {
+  const ix = calcIndex || buildIndex(d);
+  const list = d.recipes.filter(r => r.type === 'Reagent' && r.known && /Ink$/.test(r.name) && r.profit != null && r.profit > 0 && (r.soldPerDay || 0) > 0)
+    .sort((a, b) => b.profit * Math.min(b.soldPerDay, 50) - a.profit * Math.min(a.soldPerDay, 50)).slice(0, 5);
+  if (!list.length) { $('inkplay').innerHTML = '<p class="empty">No ink sells for more than it costs to make right now.</p>'; return; }
+  $('inkplay').innerHTML = `<div class="ink-grid">${list.map((r, i) => {
+    const pig = (ix.reag[r.rid] || []).map(x => ({ x, m: bestMill(d, x.id) }));
+    const path = pig.map(({ x, m }) => m ? `Mill <b>${esc(m.herb)}</b> for ${int(x.q)} ${esc(x.name)}` : `${int(x.q)} ${esc(x.name)}`).join(' + ');
+    return `<div class="ink"><div class="ink-h"><span class="hs-rank">${i + 1}</span>${icoFor(r.id)}<div><b>${itemLink(r.id, r.name)}</b><div class="dim" style="font-size:12px">${path}${r.yield > 1 ? ` &middot; makes ${int(r.yield)}` : ''}</div></div></div>
+      <div class="sf-sum"><span>Cost<b>${g(r.cost)}</b></span><span>Sells for<b>${g(r.price)}</b></span><span>Profit each<b class="pos">${g(r.profit)}</b></span><span>Sold/day<b>${num1(r.soldPerDay)}</b></span></div>
+      <div class="gc-add"><input type="number" class="add-qty" min="1" max="10000" value="${planQty(r)}" aria-label="How many"><button type="button" class="copy add-btn" data-add="r:${r.rid}">Add to list</button></div></div>`; }).join('')}</div>`;
+}
+
 function showSaved() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED_KEY) || 'null');
@@ -990,5 +1049,6 @@ setInterval(() => load().then(loadCrafts), REFRESH_MINUTES * 60 * 1000);
 document.addEventListener('click', e => {
   const p = e.target.closest('[data-cprof]'), k = e.target.closest('[data-ccat]');
   if (p) { craftProf = p.dataset.cprof; craftsTable(false); }
-  if (k) { craftCat = k.dataset.ccat; document.querySelectorAll('#craft-cats .chip').forEach(x => x.classList.toggle('on', x === k)); craftsTable(false); }
+  if (k) { craftCat = k.dataset.ccat; filters.crafts = craftsBy[craftCat] = craftsBy[craftCat] || {}; $('craft-filters').innerHTML = '';
+    document.querySelectorAll('#craft-cats .chip').forEach(x => x.classList.toggle('on', x === k)); craftsTable(false); }
 });

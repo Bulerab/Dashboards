@@ -7,7 +7,7 @@
     { id: 'loot', label: 'Loot & Vault', href: 'index.html#loot' },
     { id: 'mplus', label: 'Mythic+', kids: [{ id: 'mplus', label: 'My runs', href: 'index.html#mplus' }, { id: 'teams', label: 'Teams', href: 'teams.html' }] },
     { id: 'friends', label: 'Friends', kids: [{ id: 'guests', label: 'Guests', href: 'guests.html' }, { id: 'blake', label: 'Blake', href: 'blake.html' }] },
-    { id: 'gold', label: 'Gold', kids: [{ id: 'gold-plan', label: 'Plan & shopping', href: 'gold.html#plan' }, { id: 'gold-scribe', label: 'Glyphs & marks', href: 'gold.html#scribe' }, { id: 'gold-shuffles', label: 'Shuffles', href: 'gold.html#shuffles' }, { id: 'gold-farming', label: 'Farming', href: 'gold.html#farming' }, { id: 'gold-crafts', label: 'Other professions', href: 'gold.html#crafts' }, { id: 'gold-mats', label: 'Inks & pigments', href: 'gold.html#mats' }, { id: 'gold-crafters', label: 'Crafters', href: 'gold.html#crafters' }] }
+    { id: 'gold', label: 'Gold', kids: [{ id: 'gold-plan', label: 'Plan & shopping', href: 'gold.html#plan' }, { id: 'gold-scribe', label: 'Glyphs & Marks', href: 'gold.html#scribe' }, { id: 'gold-mats', label: 'Inks & Pigments', href: 'gold.html#mats' }, { id: 'gold-shuffles', label: 'Shuffles', href: 'gold.html#shuffles' }, { id: 'gold-farming', label: 'Farming', href: 'gold.html#farming' }, { id: 'gold-crafts', label: 'Other professions', href: 'gold.html#crafts' }, { id: 'gold-crafters', label: 'Crafters', href: 'gold.html#crafters' }] }
   ];
   const body = document.body, page = body.dataset.shell || body.dataset.page;
   const VIEWS = [...new Set([...document.querySelectorAll('section[data-view]')].flatMap(el => el.dataset.view.split(' ')))];

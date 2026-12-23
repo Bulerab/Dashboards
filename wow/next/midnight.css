@@ -354,3 +354,34 @@ ol.steps { list-style: none; padding-left: 0; } ol.steps li { padding: 6px 0; bo
 .fb-in i { font-style: normal; color: var(--muted-2); font-size: 12px; }
 .fb-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; grid-column: span 2; justify-content: flex-end; }
 .fcount { color: var(--muted-2); font-size: 12px; }
+/* plan totals */
+.pl-tot { display: flex; align-items: center; gap: 12px; margin-right: auto; flex-wrap: wrap; }
+.pl-tot > span { display: flex; flex-direction: column; } .pl-tot small { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 800; }
+.pl-tot b { font-size: 18px; color: var(--text-strong); } .pl-tot .op { color: var(--muted); font-size: 18px; }
+/* unlearned */
+.gc-sec { grid-column: 1 / -1; font-family: Marcellus, serif; font-size: 18px; color: var(--gold); margin: 6px 2px 0; }
+.gc-sec .hint { font-family: Inter, sans-serif; margin-left: 8px; }
+.gc-learn { font-size: 12.5px; color: var(--text); background: rgba(242,198,109,.07); border: 1px solid rgba(242,198,109,.25); border-radius: 10px; padding: 8px 10px; line-height: 1.45; }
+.gc-learn a { color: var(--gold); white-space: nowrap; }
+/* farming toons */
+.fm-toons { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+.fm-toons span { font-size: 11.5px; font-weight: 700; color: #e6dcff; background: rgba(157,123,255,.15); border: 1px solid rgba(157,123,255,.35); border-radius: 999px; padding: 1px 9px; }
+.fm-toons em { font-size: 11.5px; color: var(--muted); font-style: normal; }
+/* filter panel: label / input pairs like a small table */
+.fbar { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-end; }
+.fb-grid { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 0; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; flex: 1; }
+.fb-f { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(255,255,255,.02); }
+.fb-in { width: 130px; } .fb-btns { grid-column: auto; }
+@media (max-width: 800px) { .fb-grid { grid-template-columns: 1fr; } }
+/* other professions table */
+#crafts table { width: 100%; } #crafts td.ci { display: flex; gap: 8px; align-items: center; min-width: 240px; } #crafts td.ci .gi { width: 28px; height: 28px; }
+#crafts .sub { font-size: 11px; color: var(--muted); }
+/* inks */
+.ink-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.ink { background: linear-gradient(180deg, #1b1830, #141222); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ink-h { display: flex; gap: 10px; align-items: center; } .ink-h a { color: var(--text-strong); text-decoration: none; }
+/* crafters */
+.gc-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.gc-best { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
+.gc-bx { display: grid; grid-template-columns: 24px 1fr auto auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 3px 0; }
+.gc-bx .gi { width: 22px; height: 22px; } .gc-bx span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .gc-bx em { font-style: normal; color: var(--muted); font-size: 11px; }
