@@ -4,6 +4,7 @@ const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwqXMIlBNvm2qwm2Z4OZ
 const REFRESH_MINUTES = 5;
 const SAVED_KEY = 'wowSaved_gold';
 const HOME_CITY = 'Orgrimmar';   // first waypoint stop
+const MILL_TOON = 'Põts';         // mills herbs; the scribe (from the gold sheet) makes inks, glyphs and marks
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id) || document.createElement('div');   // sections a view doesn't have get a stand-in
@@ -271,7 +272,7 @@ function calcPlan(d, targets, goblin) {
       const fx = craftFx(target.recipe);
       if (fx.reagX < 1) plan.boosted = true;
       (ix.reag[target.rid] || []).forEach(r => addTo(level, r.id, r.q * qty * fx.reagX));
-      plan.finals.push({ name: target.name, qty });
+      plan.finals.push({ name: target.name, qty, recipe: target.recipe });
     } else addTo(level, target.id, qty);
   });
 
@@ -414,19 +415,31 @@ function renderCalc() {
       <td>${itemLink(x.id, x.name)}${copyBtn(x.name)}</td><td class="num">${int(x.qty)}</td><td class="num">${x.each == null ? '' : (x.each < 0.01 ? '&lt;0.01g' : g(x.each))}</td>
       <td class="num">${x.each == null ? '' : (x.each * x.qty < 0.01 ? '&lt;0.01g' : g(x.each * x.qty))}</td></tr>`).join('')}</tbody></table></div>` : '';
 
-  const steps = [];
+  // Steps grouped by the character who does them: miller first, then the scribe, then other crafters
+  const scribe = d.character || 'Scribe';
+  const miller = (d.crafters || []).some(c => c.name === MILL_TOON) ? MILL_TOON : scribe;
+  const who = {};   // toon -> { section -> [html] }
+  const put = (toon, sec, html) => { ((who[toon] = who[toon] || {})[sec] = who[toon][sec] || []).push(html); };
   Object.values(plan.mills).forEach(m => {
     const used = m.out.filter(x => x.used), sold = m.out.filter(x => x.sell);
-    steps.push(`Mill <b>${int(m.mills * 5)} ${esc(m.herb)}</b> (${int(m.mills)} mills) for about ${m.out.map(x => `<b>${int(x.got)} ${esc(x.name)}</b>`).join(', ')}`
-      + (used.length ? `. You use ${used.map(x => `${int(x.used)} ${esc(x.name)}`).join(', ')}` : '')
-      + (sold.length ? `; sell ${sold.map(x => `${int(x.sell)} ${esc(x.name)} (about ${g(x.value)})`).join(', ')}` : ''));
+    put(miller, 'Milling', `<b>Mill ${int(m.mills * 5)} ${esc(m.herb)}</b> <span class="dim">(${int(m.mills)} mills)</span>
+      <div class="st-sub">Makes about ${m.out.map(x => `${int(x.got)} ${esc(x.name)}`).join(', ')}</div>
+      ${used.length ? `<div class="st-sub">Keep for inks: ${used.map(x => `<b>${int(x.used)} ${esc(x.name)}</b>`).join(', ')}</div>` : ''}
+      ${sold.length ? `<div class="st-sub">Sell the spares: ${sold.map(x => `${int(x.sell)} ${esc(x.name)} <span class="pos">~${g(x.value)}</span>`).join(', ')}</div>` : ''}`);
   });
-  Object.keys(plan.trades).forEach(id => { const t = ix.trade[id]; steps.push(`Trade <b>${int(plan.trades[id] * t.umbral)} Umbral Ink</b> to the ink trader for <b>${int(plan.trades[id])} ${esc(t.name)}</b>`); });
-  // crafts: inks first, then the final item
-  Object.keys(plan.crafts).forEach(id => { const rr = ix.craftOf[id]; steps.push(`Craft <b>${int(plan.crafts[id])} × ${esc(rr ? rr.name : ix.names[id])}</b>${rr && rr.yield > 1 ? ` (makes ${int(plan.crafts[id] * rr.yield)})` : ''}`); });
-  plan.finals.forEach(f => steps.push(`Craft <b>${int(f.qty)} × ${esc(f.name)}</b>`));
-  Object.keys(plan.farm).forEach(id => steps.push(`Use <b>${int(plan.farm[id])} ${esc(ix.names[id])}</b> you farmed`));
-  const stepsHtml = steps.length ? `<div class="calc-block"><h3>Then</h3><ol class="steps">${steps.map(s => `<li>${s}</li>`).join('')}</ol></div>` : '';
+  if (Object.keys(plan.mills).length && miller !== scribe) put(miller, 'Milling', `<b>Send the pigments to ${esc(scribe)}</b> <span class="dim">(warband bank or mail)</span>`);
+  Object.keys(plan.trades).forEach(id => { const t = ix.trade[id]; put(scribe, 'Inks', `<b>Trade ${int(plan.trades[id] * t.umbral)} Umbral Ink</b> to the ink trader for <b>${int(plan.trades[id])} ${esc(t.name)}</b>`); });
+  Object.keys(plan.crafts).forEach(id => { const rr = ix.craftOf[id]; const who2 = rr && rr.who ? rr.who : scribe;
+    put(who2, rr && rr.prof && rr.prof !== 'Inscription' ? 'Materials' : 'Inks', `<b>Craft ${int(plan.crafts[id])} × ${esc(rr ? rr.name : ix.names[id])}</b>${rr && rr.yield > 1 ? ` <span class="dim">(makes ${int(plan.crafts[id] * rr.yield)})</span>` : ''}`); });
+  plan.finals.forEach(f => { const r = f.recipe || {}, toon = r.who || scribe, prof = r.prof || 'Inscription';
+    const sec = prof === 'Inscription' ? (/^Mark/i.test(f.name) ? 'Marks' : /^Glyph/i.test(f.name) ? 'Glyphs' : 'Inscription') : prof;
+    put(toon, sec, `<b>Craft ${int(f.qty)} × ${esc(f.name)}</b>${r.price != null ? ` <span class="dim">then post at about ${g(r.price)} each</span>` : ''}`); });
+  Object.keys(plan.farm).forEach(id => put(scribe, 'From your bags', `Use <b>${int(plan.farm[id])} ${esc(ix.names[id])}</b> you farmed`));
+  const ORDER = ['Milling', 'Materials', 'Inks', 'Glyphs', 'Marks', 'Inscription'];
+  const toons = Object.keys(who).sort((x, y) => (x === miller ? -1 : y === miller ? 1 : 0) || (x === scribe ? -1 : y === scribe ? 1 : 0) || x.localeCompare(y));
+  const stepsHtml = toons.length ? `<div class="st-title">What to do, by character</div><div class="st-wrap">${toons.map((toon, ti) => `<div class="calc-block st-toon">
+      <h3>${ti + 1}. ${esc(toon)}</h3>${Object.keys(who[toon]).sort((x, y) => (ORDER.indexOf(x) + 1 || 99) - (ORDER.indexOf(y) + 1 || 99))
+        .map(sec => `<div class="st-sec">${esc(sec)}</div><ol class="steps">${who[toon][sec].map(h => `<li>${h}</li>`).join('')}</ol>`).join('')}</div>`).join('')}</div>` : '';
 
   // Waypoints for TomTom's /ttpaste (ZygorRoute hands them to Zygor's travel system). Home city first.
   const stops = {};
