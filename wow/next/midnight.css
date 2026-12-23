@@ -452,3 +452,9 @@ ol.steps { list-style: none; padding-left: 0; } ol.steps li { padding: 6px 0; bo
 .gr .warn { color: #f2c66d; }
 .gr-list .gc-sec { margin-top: 10px; }
 @media (max-width: 900px) { .gr { grid-template-columns: 34px minmax(0, 1fr) 100px; } .gr .pl-s:not(.gr-p) { display: none; } .gr .gc-add { grid-column: 2 / -1; justify-content: flex-start; } }
+/* filters: one stacked column, table-like */
+.fbar { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.fb-grid { grid-template-columns: 1fr; width: 100%; max-width: 420px; flex: none; }
+.fb-f { border-right: 0; }
+.fb-f:last-child { border-bottom: 0; }
+.fb-btns { justify-content: flex-start; }
