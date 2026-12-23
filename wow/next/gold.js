@@ -807,7 +807,7 @@ function scribeCards(d) {
   // One row per recipe, same look as Today's craft plan: name on the left, numbers in fixed columns, profit stands out
   const card = r => {
     const cls = profitCls(r.profit), slow = r.known && r.profit > 0 && (r.soldPerDay || 0) < 1;
-    return `<div class="gr ${cls}${r.known ? '' : ' unl'}">
+    return `<div class="gr gr-${cls || "none"}${r.known ? '' : ' unl'}">
       ${icoFor(r.id)}
       <span class="pl-n">${itemLink(r.id, r.name)}<small>${esc(r.type || '')}${r.exp ? ' · ' + esc(r.exp) : ''}${r.known ? '' : ' · not learned'}${slow ? ' · <span class="warn">sells slowly</span>' : ''}${r.unpriced ? ` · <span class="warn" title="${r.unpriced} reagent(s) have no AH price and count as free">&#9888; unpriced reagent</span>` : ''}</small></span>
       <span class="pl-s"><small>Sold/day</small>${r.soldPerDay == null ? '—' : num1(r.soldPerDay)}</span>

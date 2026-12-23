@@ -444,7 +444,7 @@ ol.steps { list-style: none; padding-left: 0; } ol.steps li { padding: 6px 0; bo
 .gr-list { display: grid; gap: 6px; }
 .gr { display: grid; grid-template-columns: 34px minmax(0, 1fr) 64px 56px 78px 82px 118px 132px; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.025); border: 1px solid var(--line); border-left: 3px solid var(--line); }
 .gr:hover { border-color: #3a3260; }
-.gr.pos { border-left-color: var(--ok); } .gr.neg { border-left-color: var(--bad); opacity: .8; }
+.gr.gr-pos { border-left-color: var(--ok); } .gr.gr-neg { border-left-color: var(--bad); opacity: .8; }
 .gr .gi { width: 34px; height: 34px; }
 .gr-p b { font-size: 16px; } .gr-p small { white-space: nowrap; }
 .gr .gc-add { display: flex; gap: 6px; justify-content: flex-end; margin: 0; } .gr .gc-add input { width: 54px; text-align: right; padding: 4px 6px; } .gr .gc-add button { padding: 5px 12px; }
