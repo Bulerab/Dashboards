@@ -999,7 +999,7 @@ async function loadMarket() {
     console.warn('Market data failed to load:', e);
     if (!MARKET) { $('shuffles').innerHTML = $('farming').innerHTML = '<p class="empty">Shuffles and farming are not loaded yet: ' + esc(e.message) + '</p>'; return; }
   }
-  renderShuffles(); renderFarming(); renderBoe(); renderGoldFarms(); renderFarmLock();
+  renderShuffles(); renderFarming(); renderBoe(); renderGoldFarms();
 }
 document.addEventListener('click', e => {
   const sg = e.target.closest('[data-sgroup]'), sa = e.target.closest('[data-sall]');
@@ -1096,9 +1096,43 @@ document.addEventListener('change', e => {
   renderBoe(); renderGoldFarms();
 });
 
-/* ================================================================== Farm lockouts: which 90s have cleared a raid this week (?page=farmlock) */
-let FARMLOCK = null, farmRaid = 'Firelands';
-try { farmRaid = localStorage.getItem('wowFarmRaid') || 'Firelands'; } catch (e) { /* blocked */ }
+/* ================================================================== Weekly lockouts matrix (?page=farmlock)
+ * Rows: level 90s. Columns: Firelands (gold) + old raids with a mount drop the account hasn't learned.
+ * mode: regex the kill's difficulty name must match (Blizzard names like "25 Player (Heroic)", "Mythic"); blank = any. */
+const RAID_MOUNTS = [
+  { raid: 'Onyxia\'s Lair', exp: 'Wrath', boss: 'Onyxia', mount: 'Onyxian Drake' },
+  { raid: 'Karazhan', exp: 'Burning Crusade', boss: 'Attumen the Huntsman', mount: 'Fiery Warhorse' },
+  { raid: 'Tempest Keep', exp: 'Burning Crusade', boss: 'Kael\'thas Sunstrider', mount: 'Ashes of Al\'ar' },
+  { raid: 'The Eye of Eternity', exp: 'Wrath', boss: 'Malygos', mount: 'Azure Drake' },
+  { raid: 'The Eye of Eternity', exp: 'Wrath', boss: 'Malygos', mount: 'Blue Drake' },
+  { raid: 'The Obsidian Sanctum', exp: 'Wrath', boss: 'Sartharion', mount: 'Black Drake', mode: '10', note: '10-player, leave all 3 drakes up' },
+  { raid: 'The Obsidian Sanctum', exp: 'Wrath', boss: 'Sartharion', mount: 'Twilight Drake', mode: '25', note: '25-player, leave all 3 drakes up' },
+  { raid: 'Ulduar', exp: 'Wrath', boss: 'Yogg-Saron', mount: 'Mimiron\'s Head', mode: '25', note: '25-player, no Keepers helping' },
+  { raid: 'Icecrown Citadel', exp: 'Wrath', boss: 'The Lich King', mount: 'Invincible', mode: '25.*Heroic', note: '25-player Heroic only' },
+  { raid: 'Throne of the Four Winds', exp: 'Cataclysm', boss: 'Al\'Akir', mount: 'Drake of the South Wind' },
+  { raid: 'Firelands', exp: 'Cataclysm', boss: 'Alysrazor', mount: 'Flametalon of Alysrazor' },
+  { raid: 'Firelands', exp: 'Cataclysm', boss: 'Ragnaros', mount: 'Pureblood Fire Hawk' },
+  { raid: 'Dragon Soul', exp: 'Cataclysm', boss: 'Ultraxion', mount: 'Experiment 12-B' },
+  { raid: 'Dragon Soul', exp: 'Cataclysm', boss: 'Madness of Deathwing', mount: 'Blazing Drake' },
+  { raid: 'Dragon Soul', exp: 'Cataclysm', boss: 'Madness of Deathwing', mount: 'Life-Binder\'s Handmaiden', mode: 'Heroic', note: 'Heroic only' },
+  { raid: 'Mogu\'shan Vaults', exp: 'Mists', boss: 'Elegon', mount: 'Astral Cloud Serpent' },
+  { raid: 'Throne of Thunder', exp: 'Mists', boss: 'Horridon', mount: 'Spawn of Horridon' },
+  { raid: 'Throne of Thunder', exp: 'Mists', boss: 'Ji-Kun', mount: 'Clutch of Ji-Kun' },
+  { raid: 'Siege of Orgrimmar', exp: 'Mists', boss: 'Garrosh Hellscream', mount: 'Kor\'kron Juggernaut', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'Blackrock Foundry', exp: 'Warlords', boss: 'Blackhand', mount: 'Ironhoof Destroyer', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'Hellfire Citadel', exp: 'Warlords', boss: 'Archimonde', mount: 'Felsteel Annihilator', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'The Nighthold', exp: 'Legion', boss: 'Gul\'dan', mount: 'Fiendish Hellfire Core', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'Tomb of Sargeras', exp: 'Legion', boss: 'Mistress Sassz\'ine', mount: 'Abyss Worm' },
+  { raid: 'Antorus, the Burning Throne', exp: 'Legion', boss: 'Argus the Unmaker', mount: 'Shackled Ur\'zul', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'Battle of Dazar\'alor', exp: 'BfA', boss: 'Lady Jaina Proudmoore', mount: 'Glacial Tidestorm', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'Battle of Dazar\'alor', exp: 'BfA', boss: 'High Tinker Mekkatorque', mount: 'G.M.O.D.', note: 'check Wowhead for difficulty' },
+  { raid: 'Ny\'alotha, the Waking City', exp: 'BfA', boss: 'N\'Zoth the Corruptor', mount: 'Ny\'alotha Allseer', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'Castle Nathria', exp: 'Shadowlands', boss: 'Sire Denathrius', mount: 'Sanctum Gloomcharger', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'Sanctum of Domination', exp: 'Shadowlands', boss: 'Sylvanas Windrunner', mount: 'Vengeance', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'Sepulcher of the First Ones', exp: 'Shadowlands', boss: 'The Jailer', mount: 'Zereth Overseer', mode: 'Mythic', note: 'Mythic only' }
+];
+const GOLD_RAIDS = ['Firelands'];   // always shown: full clears for gold
+let FARMLOCK = null, lockShowAll = false;
 function weekResetMs() {
   const d = new Date(), r = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 15));
   while (r.getUTCDay() !== 2 || r > d) r.setUTCDate(r.getUTCDate() - 1);
@@ -1109,24 +1143,46 @@ function farmTicks() {
   if (!t || t.week !== weekResetMs()) t = { week: weekResetMs(), ticks: {} };   // new week: everything unticked
   return t;
 }
+const normM = s => String(s || '').toLowerCase().replace(/^(reins of the|reins of|the)\s+/, '').replace(/[^a-z0-9]/g, '');
+const killedIn = (locks, boss, mode) => (locks || []).some(l => (!mode || new RegExp(mode, 'i').test(l.mode)) && l.killed.some(k => normM(k) === normM(boss)));
+function lockColumns() {
+  const learned = new Set((FARMLOCK.mounts || []).map(normM)), all = new Set((FARMLOCK.allMounts || []).map(normM));
+  const cols = {};
+  RAID_MOUNTS.forEach(m => {
+    const have = learned.has(normM(m.mount));
+    const c = cols[m.raid] || (cols[m.raid] = { raid: m.raid, exp: m.exp, mounts: [], gold: GOLD_RAIDS.includes(m.raid) });
+    c.mounts.push(Object.assign({ have, unknown: all.size > 0 && !all.has(normM(m.mount)) }, m));
+  });
+  GOLD_RAIDS.forEach(r => { cols[r] = cols[r] || { raid: r, exp: '', mounts: [], gold: true }; });
+  return Object.values(cols).filter(c => lockShowAll || c.gold || c.mounts.some(m => !m.have));
+}
 function renderFarmLock() {
   const el = $('farmlock'); if (!el || el.id !== 'farmlock') return;
   if (!FARMLOCK) { el.innerHTML = '<p class="empty">Loading your level 90s…</p>'; return; }
-  const raids = new Set(['Firelands']);
-  ((MARKET && MARKET.goldfarms) || []).forEach(f => /raid/i.test(f.type) && raids.add(f.place));
-  ((MARKET && MARKET.boe) || []).forEach(r => r[1] === 'Raid' && raids.add(r[0]));
-  FARMLOCK.toons.forEach(t => Object.keys(t.locks).forEach(k => raids.add(k)));
-  const T = farmTicks(), toons = FARMLOCK.toons.slice().sort((a, b) => a.name.localeCompare(b.name));
-  let done = 0;
-  const rows = toons.map(t => {
-    const l = t.locks[farmRaid], auto = !!(l && l.total && l.killed >= l.total), key = farmRaid + '|' + t.name, on = auto || !!T.ticks[key];
-    if (on) done++;
-    return `<label class="fl${on ? ' on' : ''}"><input type="checkbox" data-farmtick="${esc(key)}"${on ? ' checked' : ''}${auto ? ' disabled' : ''}>
-      <span><b>${esc(t.name)}</b><small>${esc(t.cls)}${l ? ' &middot; ' + (auto ? 'cleared' : l.killed + '/' + (l.total || '?') + ' bosses') + (l.mode ? ' (' + esc(l.mode) + ')' : '') : ''}</small></span></label>`;
+  const T = farmTicks(), toons = FARMLOCK.toons.slice().sort((a, b) => a.name.localeCompare(b.name)), cols = lockColumns();
+  const missing = RAID_MOUNTS.filter(m => !new Set((FARMLOCK.mounts || []).map(normM)).has(normM(m.mount))).length;
+  const head = cols.map(c => {
+    const want = c.mounts.filter(m => lockShowAll || !m.have);
+    return `<th><div class="lk-raid">${esc(c.raid)}</div><div class="lk-sub">${c.gold ? '<span class="lk-tag">gold</span>' : ''}${want.map(m => `<span class="lk-m${m.have ? ' have' : ''}" title="${esc(m.boss + (m.note ? ' · ' + m.note : '') + (m.have ? ' · already learned' : '') + (m.unknown ? ' · name not found in Blizzard\'s mount list, check it' : ''))}">${esc(m.mount)}${m.note ? ' <small>' + esc(m.note) + '</small>' : ''}${m.unknown ? ' ?' : ''}</span>`).join('')}</div></th>`;
   }).join('');
-  el.innerHTML = `<div class="fl-head"><select id="farm-raid">${[...raids].sort().map(r => `<option${r === farmRaid ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>
-      <span class="fl-count"><b>${done}</b> of ${toons.length} done this week</span><span class="hint">Ticked automatically once Blizzard shows the clear (after you log out); tick by hand if it hasn't caught up. Unticks at the Tuesday reset.</span></div>
-    <div class="fl-grid">${rows || '<p class="empty">No level 90 characters found.</p>'}</div>`;
+  const done = cols.map(() => 0);
+  const body = toons.map(t => `<tr><th class="lk-toon"><b>${esc(t.name)}</b><small>${esc(t.cls)}</small></th>${cols.map((c, ci) => {
+    const locks = t.locks[c.raid], want = c.mounts.filter(m => !m.have);
+    // Done = every missing mount's boss killed on the right difficulty; with no mounts missing (gold runs) = last boss down
+    const targets = want.length ? want : [{ boss: c.raid === 'Firelands' ? 'Ragnaros' : '', mode: '' }];
+    const got = targets.filter(m => m.boss ? killedIn(locks, m.boss, m.mode) : (locks || []).some(l => l.total && l.killed.length >= l.total)).length;
+    const key = c.raid + '|' + t.name, auto = got === targets.length, on = auto || !!T.ticks[key];
+    if (on) done[ci]++;
+    const kills = locks ? locks.reduce((n, l) => Math.max(n, l.killed.length), 0) : 0;
+    const sub = auto ? (locks && locks[0] && locks[0].mode ? esc(locks.map(l => l.mode).join(', ')) : 'done') : kills ? `${kills} boss${kills === 1 ? '' : 'es'}, ${got}/${targets.length} needed` : '';
+    return `<td><label class="lk-c${on ? ' on' : ''}${!on && kills ? ' part' : ''}"><input type="checkbox" data-farmtick="${esc(key)}"${on ? ' checked' : ''}${auto ? ' disabled' : ''}><small>${sub}</small></label></td>`;
+  }).join('')}</tr>`).join('');
+  el.innerHTML = `<div class="fl-head"><span class="fl-count"><b>${missing}</b> raid mount${missing === 1 ? '' : 's'} still to learn</span>
+      <label class="lk-all"><input type="checkbox" id="lock-all"${lockShowAll ? ' checked' : ''}> Show raids for mounts I already have</label>
+      <span class="hint">Ticks itself once Blizzard shows the kill on the right difficulty (after you log out); tick by hand if it hasn't caught up. Everything unticks at the Tuesday reset. Hover a mount for its boss.</span></div>
+    <div class="lk-wrap"><table class="lk"><thead><tr><th class="lk-toon">Character</th>${head}</tr></thead><tbody>${body}</tbody>
+      <tfoot><tr><th class="lk-toon">Done</th>${cols.map((c, i) => `<td>${done[i]} / ${toons.length}</td>`).join('')}</tr></tfoot></table></div>
+    <p class="hint" style="margin-top:8px">Updated ${esc(FARMLOCK.generated)}. Level ${90}+ characters from the hub and the gold sheet's crafter list.</p>`;
 }
 async function loadFarmLock() {
   try {
@@ -1137,7 +1193,7 @@ async function loadFarmLock() {
   renderFarmLock();
 }
 document.addEventListener('change', e => {
-  if (e.target.id === 'farm-raid') { farmRaid = e.target.value; try { localStorage.setItem('wowFarmRaid', farmRaid); } catch (er) { /* blocked */ } renderFarmLock(); }
+  if (e.target.id === 'lock-all') { lockShowAll = e.target.checked; renderFarmLock(); }
   const k = e.target.dataset && e.target.dataset.farmtick; if (!k) return;
   const T = farmTicks(); if (e.target.checked) T.ticks[k] = true; else delete T.ticks[k];
   try { localStorage.setItem('wowFarmTicks', JSON.stringify(T)); } catch (er) { /* blocked */ }
