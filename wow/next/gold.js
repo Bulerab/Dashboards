@@ -804,13 +804,19 @@ function scribeCards(d) {
   const key = { profit: r => r.profit ?? -1e12, day: perDay, sold: r => r.soldPerDay ?? -1, margin: r => r.margin ?? -1e12 }[gcSort];
   list.sort(gcSort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => key(b) - key(a));
   const shown = list.slice(0, gcShow);
+  // One row per recipe, same look as Today's craft plan: name on the left, numbers in fixed columns, profit stands out
   const card = r => {
-    const hit = r.profit != null && r.profit >= d.threshold;
-    return `<div class="gc ${profitCls(r.profit)}${hit ? ' hit' : ''}">
-      <div class="gc-top">${icoFor(r.id)}<div class="gc-n">${itemLink(r.id, r.name)}<div class="gc-tags">${typeTag(r.type)}${r.known ? '' : '<span class="tag">Not learned</span>'}<span class="dim">${esc(r.exp || '')}</span>${r.unpriced ? `<span class="warn-ic" title="${r.unpriced} reagent(s) have no AH price and count as free">&#9888;</span>` : ''}</div></div></div>
-      <div class="gc-profit"><span>Profit each</span><b class="${profitCls(r.profit)}">${r.profit == null ? '—' : g(r.profit)}</b><small>${r.margin == null ? '' : pct(r.margin) + ' margin'}</small></div>
-      <div class="gc-stats"><span>Sold/day<b>${r.soldPerDay == null ? '—' : num1(r.soldPerDay)}</b></span><span>Sale rate<b>${r.saleRate == null ? '—' : pct1(r.saleRate)}</b></span><span>AH price<b>${r.price == null ? '—' : g(r.price)}</b></span><span>Cost<b>${g(r.cost) || '—'}</b></span><span>Listed<b>${int(r.listed) || '0'}</b></span></div>
-      ${r.known ? '' : learnHtml(r)}${r.known ? `<div class="gc-add"><input type="number" class="add-qty" min="1" max="10000" value="${planQty(r)}" aria-label="How many"><button type="button" class="copy add-btn" data-add="r:${r.rid}">Add to list</button></div>` : ''}
+    const cls = profitCls(r.profit), slow = r.known && r.profit > 0 && (r.soldPerDay || 0) < 1;
+    return `<div class="gr ${cls}${r.known ? '' : ' unl'}">
+      ${icoFor(r.id)}
+      <span class="pl-n">${itemLink(r.id, r.name)}<small>${esc(r.type || '')}${r.exp ? ' · ' + esc(r.exp) : ''}${r.known ? '' : ' · not learned'}${slow ? ' · <span class="warn">sells slowly</span>' : ''}${r.unpriced ? ` · <span class="warn" title="${r.unpriced} reagent(s) have no AH price and count as free">&#9888; unpriced reagent</span>` : ''}</small></span>
+      <span class="pl-s"><small>Sold/day</small>${r.soldPerDay == null ? '—' : num1(r.soldPerDay)}</span>
+      <span class="pl-s"><small>Listed</small>${int(r.listed) || '0'}</span>
+      <span class="pl-s"><small>Cost</small>${r.cost == null ? '—' : g(r.cost)}</span>
+      <span class="pl-s"><small>AH price</small>${r.price == null ? '—' : g(r.price)}</span>
+      <span class="pl-s gr-p"><small>Profit each${r.margin == null ? '' : ' · ' + pct(r.margin)}</small><b class="${cls}">${r.profit == null ? '—' : g(r.profit)}</b></span>
+      ${r.known ? `<span class="gc-add"><input type="number" class="add-qty" min="1" max="10000" value="${planQty(r)}" aria-label="How many"><button type="button" class="copy add-btn" data-add="r:${r.rid}">Add</button></span>` : '<span></span>'}
+      ${r.known ? '' : learnHtml(r)}
     </div>`; };
   if (gcFilter === 'learn') {
     const worth = list.filter(r => r.profit != null && r.profit > 0), rest = list.filter(r => !(r.profit != null && r.profit > 0));
