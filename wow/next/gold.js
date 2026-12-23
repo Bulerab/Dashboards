@@ -1042,6 +1042,7 @@ const boeMin = (place, type) => BOE_MIN[place] != null ? BOE_MIN[place] : ((MARK
 function boePlaces() {
   const M = MARKET, cut = (M && M.ahCut) || 0.05, by = {};
   ((M && M.boe) || []).forEach(([place, type, exp, boss, id, name, kind, chance, avg, sd, sr, ah]) => {
+    if (!(sd >= 0.02)) return;   // fewer than one sale in 50 days across the region: too slow to count on
     const p = by[place] || (by[place] = { place, type, exp, items: [], ev: 0 });
     p.items.push({ boss, id, name, kind, chance, avg, sd, sr, ah });
   });
