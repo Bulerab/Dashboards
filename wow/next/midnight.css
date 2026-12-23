@@ -231,3 +231,4 @@ a.stat-box::after { content: '\203A'; position: absolute; right: 14px; top: 50%;
 .tm-kit summary { cursor: pointer; font-weight: 700; color: var(--text-strong); }
 .tm-kit[open] summary { margin-bottom: 12px; }
 @media (max-width: 900px) { .tm-sum { grid-template-columns: 1fr 1fr; } }
+#pve .pvpc.open, #pve .mcard.open { grid-column: auto; grid-row: span 6; }
