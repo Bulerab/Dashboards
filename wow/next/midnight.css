@@ -165,3 +165,6 @@ table th { color: var(--muted-2); }
 /* numbers read better in Inter than in Marcellus */
 .h-reset b, .hv-n, .stat-box p, .mc-lbl b { font-family: Inter, sans-serif !important; font-weight: 800 !important; letter-spacing: -.01em; }
 .h-reset b { font-size: 30px; } .hv-n { font-size: 17px; } .stat-box p { font-size: 26px; } .mc-lbl b { font-size: 15px; }
+.mcard .logs-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.mc-links { margin-left: auto; }
+.mc-chips { grid-template-columns: 1.25fr 1.1fr .75fr; }

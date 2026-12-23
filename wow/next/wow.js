@@ -445,12 +445,12 @@ function pveCard(c) {
   const wdone = wrows.filter(r => r.cells[col]).length;
   const main = (c.main || [])[0] || c.specSelected || '';
   const chip = (cls, k, v, tip) => `<div class="mc-chip ${cls}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${k}</span><b>${v}</b></div>`;
-  const enchTxt = ench.length ? (bad || warn ? [bad ? bad + ' missing' : '', warn ? warn + ' to change' : ''].filter(Boolean).join(', ') : 'All set') : '-';
+  const enchTxt = ench.length ? (bad || warn ? [bad ? bad + ' missing' : '', warn ? warn + ' off' : ''].filter(Boolean).join(' · ') : 'All set') : '-';
   return `<div class="char pvpc mcard${open ? ' open' : ''}" style="--accent:${accentFor(c.cls)};${classBg(c.cls)}" data-pvpcard="${esc(c.name)}">
     <div class="pvp-sum">
       <div class="mc-head">
         <img class="mc-cls" src="${ICON_BASE}${classIconName(c.cls)}.jpg" alt="" loading="lazy">
-        <div class="mc-id"><div class="mc-name">${esc(c.name)}</div><div class="mc-sub">${main ? specIc(main) + '<span>' + esc(main) + '</span> &middot; ' : ''}${esc(c.cls)} ${profileLinks(c.name)}</div></div>
+        <div class="mc-id"><div class="mc-name">${esc(c.name)}</div><div class="mc-sub">${main ? specIc(main) + '<span>' + esc(main) + '</span> &middot; ' : ''}${esc(c.cls)}</div></div>
         <div class="mc-nums"><div><span>Item level</span><b>${f2(c.ilvl)}</b></div><div><span>Mythic+</span><b style="color:${rioColor(mp)}">${f1(mp)}</b></div></div>
       </div>
       ${mcBis(c)}
@@ -460,7 +460,7 @@ function pveCard(c) {
         ${chip(bad ? 'bad' : warn ? 'warn' : ench.length ? 'ok' : '', 'Enchants &amp; gems', enchTxt)}
         ${chip(wrows.length && wdone === wrows.length ? 'ok' : '', 'This week', wrows.length ? wdone + ' / ' + wrows.length : '-')}
       </div>
-      ${c.logs && !c.logs.error ? `<div class="logs-line"><span>Warcraft Logs</span><span data-tip="Raid, by item level">Raid${pctHtml(c.logs.raidAvg)}</span><span data-tip="Mythic+, by key level">M+${pctHtml(c.logs.dungeonAvg)}</span>${c.logs.raidAvgAll != null || c.logs.dungeonAvgAll != null ? `<span data-tip="Compared with every player of the spec">Overall R${pctHtml(c.logs.raidAvgAll)} M+${pctHtml(c.logs.dungeonAvgAll)}</span>` : ''}</div>` : ''}
+      ${c.logs && !c.logs.error ? `<div class="logs-line"><span>Warcraft Logs</span><span data-tip="Raid, by item level">Raid${pctHtml(c.logs.raidAvg)}</span><span data-tip="Mythic+, by key level">M+${pctHtml(c.logs.dungeonAvg)}</span>${c.logs.raidAvgAll != null || c.logs.dungeonAvgAll != null ? `<span data-tip="Compared with every player of the spec">Overall R${pctHtml(c.logs.raidAvgAll)} M+${pctHtml(c.logs.dungeonAvgAll)}</span>` : ''}<span class="mc-links">${profileLinks(c.name)}</span></div>` : `<div class="logs-line"><span class="mc-links">${profileLinks(c.name)}</span></div>`}
       <button type="button" class="mc-more" data-cardtoggle="${esc(c.name)}">${open ? 'Hide details' : 'Details'} <span class="chev">&#9662;</span></button>
     </div>
     <div class="pvp-more">${vaultBlock(c)}${logsBlock(c)}<div class="pvp-more-grid" style="grid-template-columns:1fr 1fr"><div>${killsBlock(c)}${targetsBlock(c)}</div><div>${enchantBlock(c)}${weeklyChecks(c)}</div></div>
