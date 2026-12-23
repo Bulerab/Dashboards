@@ -776,9 +776,11 @@ function hotStrip(d) {
 const planQty = r => { const sd = r.soldPerDay || 0; return Math.max(1, Math.min(20, Math.round(sd / 10) || 1)); };
 let planOff = new Set();
 function planList(d) {
-  const ins = d.recipes.filter(r => r.known && r.type !== 'Reagent' && r.profit != null && r.profit > 0 && (r.soldPerDay || 0) >= 1)
+  const ins = d.recipes.filter(r => r.known && r.type !== 'Reagent' && r.profit != null && r.profit > 0 && (r.soldPerDay || 0) >= 1 && !(r.margin > 20 && (r.saleRate || 0) < 0.3))
     .map(r => ({ key: 'r:' + r.rid, r, prof: 'Inscription', qty: planQty(r), each: r.profit }));
-  const oth = (CRAFTS ? CRAFTS.crafts : []).filter(x => bestProfit(x) != null && bestProfit(x) >= d.threshold && ((x.soldPerDay || 0) >= 0.5 || (x.deProfit || 0) > 0))
+  // A listing at 100× the cost of a cheap consumable is a bait price, not a sale: leave those out
+  const bait = x => x.margin != null && x.margin > 20 && !/Mount|Pet|Transmog/.test(x.cat || '') && (x.saleRate || 0) < 0.3;
+  const oth = (CRAFTS ? CRAFTS.crafts : []).filter(x => !bait(x) && bestProfit(x) != null && bestProfit(x) >= d.threshold && ((x.soldPerDay || 0) >= 0.5 || (x.deProfit || 0) > 0))
     .map(x => ({ key: 'c:' + x.rid, r: x, prof: x.prof + ' · ' + x.who, qty: 1, each: bestProfit(x), de: x.deProfit != null && x.deProfit === bestProfit(x) }));
   const score = p => p.each * p.qty * Math.min(1, (p.r.saleRate || 0.3) * 2);
   return ins.concat(oth).sort((a, b) => score(b) - score(a)).slice(0, 12);
