@@ -788,6 +788,10 @@ const LEARN = {
 const learnHtml = r => `<div class="gc-learn"><b>How to get it:</b> ${esc(LEARN[r.name] || 'Not listed yet.')} <a href="https://www.wowhead.com/search?q=${encodeURIComponent('Technique: ' + r.name)}" target="_blank" rel="noopener">Wowhead &rsaquo;</a></div>`;
 function scribeCards(d) {
   let list = d.recipes.filter(r => r.type !== 'Reagent');
+  // Craft-only items (no item on the Auction House, no sales anywhere) can't be sold, so they don't belong here
+  const sellable = r => r.id && (r.price != null || (r.soldPerDay || 0) > 0 || (r.listed || 0) > 0);
+  const hidden = list.filter(r => !sellable(r)).length;
+  list = list.filter(sellable);
   if (gcFilter === 'learn') list = list.filter(r => !r.known);
   else {
     list = list.filter(r => r.known);
@@ -811,7 +815,8 @@ function scribeCards(d) {
   if (gcFilter === 'learn') {
     const worth = list.filter(r => r.profit != null && r.profit > 0), rest = list.filter(r => !(r.profit != null && r.profit > 0));
     $('scribe').innerHTML = `<div class="gc-sec">Worth learning <span class="hint">makes gold at today's prices</span></div>${worth.length ? worth.map(card).join('') : '<p class="empty">Nothing unlearned makes gold right now.</p>'}
-      <div class="gc-sec">Other unlearned <span class="hint">no profit right now, or no price yet</span></div>${rest.map(card).join('') || '<p class="empty">None.</p>'}`;
+      <div class="gc-sec">Other unlearned <span class="hint">sells on the Auction House, but no profit right now</span></div>${rest.map(card).join('') || '<p class="empty">None.</p>'}
+      ${hidden ? `<p class="hint" style="grid-column:1/-1;margin:6px 2px 0">${hidden} craft-only recipe${hidden === 1 ? '' : 's'} hidden (they can't be sold on the Auction House).</p>` : ''}`;
     $('scribe-more').innerHTML = ''; return;
   }
   $('scribe').innerHTML = shown.length ? shown.map(card).join('') : '<p class="empty">Nothing matches.</p>';
