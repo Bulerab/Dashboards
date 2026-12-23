@@ -1,0 +1,108 @@
+/* ================================================================
+ * Market (added 2026-12-23): shuffles & conversions and farming for the gold page.
+ * Tabs on the gold sheet: Shuffles (one row per input/output), Farming (items you gather, per-hour estimate you edit),
+ * Market prices (written here). Both definition tabs are seeded once from the dashboard repo (market-seed.json).
+ * marketRefresh() runs every 4 hours (marketInstallTrigger); the page reads ?page=market.
+ * ================================================================ */
+var MARKET_SEED_URL = 'https://bulerab.github.io/Dashboards/wow/next/market-seed.json';
+
+function marketSeed_(ss) {
+  var seed = null;
+  [['Shuffles', 'shuffles', 8], ['Farming', 'farming', 6]].forEach(function (t) {
+    var sh = ss.getSheetByName(t[0]) || ss.insertSheet(t[0]);
+    if (sh.getLastRow() > 1) return;
+    if (!seed) seed = JSON.parse(UrlFetchApp.fetch(MARKET_SEED_URL).getContentText());
+    var rows = seed[t[1]];
+    sh.getRange(1, 1, rows.length, t[2]).setValues(rows);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, t[2]).setFontWeight('bold').setBackground('#2d2154').setFontColor('#ffffff');
+    sh.autoResizeColumns(1, t[2]);
+  });
+}
+
+function marketRead_(ss, name, width) {
+  var sh = ss.getSheetByName(name);
+  var n = sh ? sh.getLastRow() - 1 : 0;
+  return n > 0 ? sh.getRange(2, 1, n, width).getValues() : [];
+}
+
+/** TSM region data for the wanted items: market value, 30-day historical, sold per day, sale rate, avg sale (gold). */
+function marketTsm_(region, wanted) {
+  var out = {};
+  var res = UrlFetchApp.fetch('https://public-data.tradeskillmaster.com/retail/' + region + '/region/items.csv', { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return out;
+  var lines = res.getContentText().split('\n');
+  var head = Utilities.parseCsv(lines[0])[0];
+  var c = function (n) { return head.indexOf(n); };
+  var cMv = c('marketValue'), cH = c('historical'), cAvg = c('avgSalePrice'), cR = c('saleRate'), cD = c('soldPerDay');
+  var g = function (r, i) { return i >= 0 && r[i] !== '' && r[i] != null ? Number(r[i]) / 10000 : null; };
+  var n = function (r, i) { return i >= 0 && r[i] !== '' && r[i] != null ? Number(r[i]) : null; };
+  for (var i = 1; i < lines.length; i++) {
+    var line = lines[i], id = line.slice(0, line.indexOf(','));
+    if (!wanted.hasOwnProperty(id)) continue;
+    var r = Utilities.parseCsv(line)[0];
+    out[id] = { mv: g(r, cMv), h: g(r, cH), avg: g(r, cAvg), sr: n(r, cR), sd: n(r, cD) };
+  }
+  return out;
+}
+
+function marketRefresh() {
+  var ss = goldOpenSheet_(), set = goldSettings_(ss);
+  marketSeed_(ss);
+  var wanted = {};
+  marketRead_(ss, 'Shuffles', 8).forEach(function (r) { if (r[5]) wanted[String(r[5])] = 1; });
+  marketRead_(ss, 'Farming', 6).forEach(function (r) { if (r[3]) wanted[String(r[3])] = 1; });
+  var token = goldToken_(set.region), api = 'https://' + set.region + '.api.blizzard.com';
+  var prices = goldPrices_(api, 'dynamic-' + set.region, set.realm, token, wanted);
+  var tsm = marketTsm_(set.region, wanted);
+  var stamp = Utilities.formatDate(new Date(), 'America/Chicago', 'yyyy-MM-dd HH:mm') + ' CT';
+  var rows = [['Item ID', 'AH lowest (g)', 'Listed', 'TSM market (g)', 'TSM 30-day (g)', 'TSM avg sale (g)', 'Sold/day (region)', 'Sale rate', 'Updated']];
+  Object.keys(wanted).forEach(function (id) {
+    var p = prices[id], t = tsm[id] || {};
+    rows.push([Number(id), p ? p.min / 10000 : '', p ? p.qty : 0, t.mv == null ? '' : t.mv, t.h == null ? '' : t.h, t.avg == null ? '' : t.avg,
+      t.sd == null ? '' : t.sd, t.sr == null ? '' : t.sr, stamp]);
+  });
+  var mp = ss.getSheetByName('Market prices') || ss.insertSheet('Market prices');
+  mp.clearContents();
+  mp.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  mp.setFrozenRows(1);
+  mp.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+  CacheService.getScriptCache().remove('market_page_n');
+  return rows.length - 1;
+}
+
+function marketInstallTrigger() {
+  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'marketRefresh'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('marketRefresh').timeBased().everyHours(4).create();
+}
+
+function marketPageData_(fresh) {
+  var cache = CacheService.getScriptCache();
+  if (!fresh) { var hit = goldCacheGet_(cache, 'market_page'); if (hit) return JSON.parse(hit); }
+  var ss = goldOpenSheet_();
+  var set = ss.getSheetByName('Settings').getRange('B5:B12').getValues();
+  var price = {}, updated = '';
+  marketRead_(ss, 'Market prices', 9).forEach(function (r) {
+    var num = function (v) { return v === '' || v == null ? null : Number(v); };
+    price[String(r[0])] = { p: num(r[1]), q: Number(r[2]) || 0, mv: num(r[3]), h: num(r[4]), avg: num(r[5]), sd: num(r[6]), sr: num(r[7]) };
+    updated = r[8] || updated;
+  });
+  var out = { generated: String(updated), ahCut: Number(set[4][0]) || 0.05, shuffles: [], farming: [] };
+  var by = {};
+  marketRead_(ss, 'Shuffles', 8).forEach(function (r) {
+    if (!r[1] || !r[3]) return;
+    var s = by[r[1]];
+    if (!s) { s = by[r[1]] = { group: String(r[0]), name: String(r[1]), note: '', ins: [], outs: [] }; out.shuffles.push(s); }
+    if (r[7]) s.note = s.note ? s.note + ' ' + r[7] : String(r[7]);
+    var it = { n: String(r[3]), rank: r[4] === '' ? 0 : Number(r[4]), id: Number(r[5]) || null, q: Number(r[6]) || 0, m: price[String(r[5])] || null };
+    (String(r[2]).toLowerCase() === 'out' ? s.outs : s.ins).push(it);
+  });
+  marketRead_(ss, 'Farming', 6).forEach(function (r) {
+    if (!r[1]) return;
+    out.farming.push({ cat: String(r[0]), n: String(r[1]), rank: r[2] === '' ? 0 : Number(r[2]), id: Number(r[3]) || null,
+      perHour: Number(r[4]) || 0, note: String(r[5] || ''), m: price[String(r[3])] || null });
+  });
+  goldCachePut_(cache, JSON.stringify(out), 'market_page');
+  return out;
+}
