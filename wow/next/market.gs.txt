@@ -8,7 +8,7 @@ var MARKET_SEED_URL = 'https://bulerab.github.io/Dashboards/wow/next/market-seed
 
 function marketSeed_(ss) {
   var seed = null;
-  [['Shuffles', 'shuffles', 8], ['Farming', 'farming', 6]].forEach(function (t) {
+  [['Shuffles', 'shuffles', 8], ['Farming', 'farming', 6], ['Gold farms', 'goldfarms', 6]].forEach(function (t) {
     var sh = ss.getSheetByName(t[0]) || ss.insertSheet(t[0]);
     if (sh.getLastRow() > 1) return;
     if (!seed) seed = JSON.parse(UrlFetchApp.fetch(MARKET_SEED_URL).getContentText());
@@ -52,6 +52,7 @@ function marketRefresh() {
   var wanted = {};
   marketRead_(ss, 'Shuffles', 8).forEach(function (r) { if (r[5]) wanted[String(r[5])] = 1; });
   marketRead_(ss, 'Farming', 6).forEach(function (r) { if (r[3]) wanted[String(r[3])] = 1; });
+  marketRead_(ss, 'BOE loot', 11).forEach(function (r) { if (r[4]) wanted[String(r[4])] = 1; });
   var token = goldToken_(set.region), api = 'https://' + set.region + '.api.blizzard.com';
   var prices = goldPrices_(api, 'dynamic-' + set.region, set.realm, token, wanted);
   var tsm = marketTsm_(set.region, wanted);
@@ -103,6 +104,71 @@ function marketPageData_(fresh) {
     out.farming.push({ cat: String(r[0]), n: String(r[1]), rank: r[2] === '' ? 0 : Number(r[2]), id: Number(r[3]) || null,
       perHour: Number(r[4]) || 0, note: String(r[5] || ''), m: price[String(r[3])] || null });
   });
+  out.boe = [];
+  marketRead_(ss, 'BOE loot', 11).forEach(function (r) {
+    var m = price[String(r[4])];
+    if (!m || !((m.avg || m.mv || 0) >= 20 && (m.sd || 0) > 0)) return;   // only things that actually sell
+    out.boe.push([String(r[0]), String(r[1]), String(r[2]), String(r[3]), Number(r[4]), String(r[5]), String(r[6]), Number(r[9]) || 0, m.avg != null ? m.avg : m.mv, m.sd, m.sr, m.p]);
+  });
+  out.goldfarms = marketRead_(ss, 'Gold farms', 6).filter(function (r) { return r[0]; }).map(function (r) {
+    return { place: String(r[0]), type: String(r[1]), gold: Number(r[2]) || 0, vendor: Number(r[3]) || 0, minutes: Number(r[4]) || 0, note: String(r[5] || '') };
+  });
   goldCachePut_(cache, JSON.stringify(out), 'market_page');
   return out;
+}
+
+/* ================================================================
+ * BOE farming (added 2026-12-23): scans the Adventure Guide for legacy dungeons and raids (Classic to Legion),
+ * keeps every boss drop that can be sold (not Bind on Pickup / account bound) on the gold sheet's "BOE loot" tab.
+ * Chance per kill is an estimate: drops per kill (dungeon 1.5, raid 3) / items on that boss's table.
+ * Static data, so it only runs on demand (boeScan, continues itself every minute until done). Prices come from marketRefresh.
+ * ================================================================ */
+var BOE_EXP = ['Classic', 'Burning Crusade', 'Wrath of the Lich King', 'Cataclysm', 'Mists of Pandaria', 'Warlords of Draenor', 'Legion'];
+function boeScan() {
+  var props = PropertiesService.getScriptProperties(), start = Date.now();
+  var ss = goldOpenSheet_(), set = goldSettings_(ss), token = goldToken_(set.region);
+  var api = 'https://' + set.region + '.api.blizzard.com', q = '?namespace=static-' + set.region + '&locale=en_US';
+  var sh = ss.getSheetByName('BOE loot') || ss.insertSheet('BOE loot');
+  var state = JSON.parse(props.getProperty('BOE_STATE') || 'null');
+  if (!state) {
+    var idx = goldGetJson_(api + '/data/wow/journal-instance/index' + q, token);
+    state = { inst: (idx.instances || []).map(function (i) { return i.id; }), i: 0 };
+    sh.clearContents();
+    sh.getRange(1, 1, 1, 11).setValues([['Instance', 'Type', 'Expansion', 'Boss', 'Item ID', 'Item', 'Kind', 'Binding', 'Items on boss table', 'Chance per kill', 'Scanned']]);
+    sh.setFrozenRows(1);
+  }
+  var rows = [], stamp = Utilities.formatDate(new Date(), 'America/Chicago', 'yyyy-MM-dd');
+  while (state.i < state.inst.length && Date.now() - start < 240000) {
+    var ids = state.inst.slice(state.i, state.i + 4);
+    goldFetchAll_(ids.map(function (id) { return api + '/data/wow/journal-instance/' + id + q; }), token).forEach(function (inst) {
+      if (!inst || !inst.expansion || BOE_EXP.indexOf(inst.expansion.name) < 0) return;
+      var type = inst.category && inst.category.type === 'RAID' ? 'Raid' : 'Dungeon';
+      if (inst.category && inst.category.type === 'WORLD_BOSS') return;
+      var encs = goldFetchAll_((inst.encounters || []).map(function (e) { return api + '/data/wow/journal-encounter/' + e.id + q; }), token);
+      encs.forEach(function (enc) {
+        if (!enc || !enc.items || !enc.items.length) return;
+        var itemIds = enc.items.map(function (x) { return x.item.id; });
+        var chance = Math.min(1, (type === 'Raid' ? 3 : 1.5) / itemIds.length);
+        goldFetchAll_(itemIds.map(function (id) { return api + '/data/wow/item/' + id + q; }), token).forEach(function (it) {
+          if (!it) return;
+          var bind = (it.preview_item && it.preview_item.binding && it.preview_item.binding.type) || '';
+          if (bind === 'ON_ACQUIRE' || bind === 'TO_ACCOUNT' || bind === 'TO_BNETACCOUNT' || bind === 'QUEST') return;
+          var cls = it.item_class ? it.item_class.name : '', sub = it.item_subclass ? it.item_subclass.name : '';
+          var kind = sub === 'Mount' ? 'Mount' : (sub === 'Companion Pets' || cls === 'Battle Pets') ? 'Pet' : cls === 'Recipe' ? 'Recipe'
+            : (cls === 'Armor' || cls === 'Weapon') ? 'Transmog' : 'Other';
+          rows.push([inst.name, type, inst.expansion.name, enc.name, it.id, it.name, kind, bind || 'none', itemIds.length, Math.round(chance * 10000) / 10000, stamp]);
+        });
+      });
+    });
+    state.i += 4;
+  }
+  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 11).setValues(rows);
+  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'boeScan'; }).forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  if (state.i < state.inst.length) {
+    props.setProperty('BOE_STATE', JSON.stringify(state));
+    ScriptApp.newTrigger('boeScan').timeBased().after(60 * 1000).create();
+    return 'Scanned ' + state.i + ' of ' + state.inst.length + ' instances; continuing in a minute';
+  }
+  props.deleteProperty('BOE_STATE');
+  return 'Done: ' + (sh.getLastRow() - 1) + ' sellable drops';
 }

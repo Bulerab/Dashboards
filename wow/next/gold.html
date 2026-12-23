@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="base.css?v=1">
-<link rel="stylesheet" href="midnight.css?v=13">
+<link rel="stylesheet" href="midnight.css?v=14">
 <link rel="stylesheet" href="gold.css?v=1">
 </head>
 <body data-page="gold">
@@ -75,6 +75,23 @@
   </div>
   </section>
 
+  <section data-view="boe">
+  <div class="card">
+    <div class="card-head"><h2>BOE Farming</h2>
+      <div class="gc-tools"><div class="filters"><button type="button" class="chip on" data-boekind="all">Everything</button><button type="button" class="chip" data-boekind="Transmog">Transmog</button><button type="button" class="chip" data-boekind="Mount">Mounts</button><button type="button" class="chip" data-boekind="Pet">Battle pets</button><button type="button" class="chip" data-boekind="Recipe">Recipes</button></div>
+      <select id="boe-exp"></select></div></div>
+    <p class="hint" style="margin:-4px 0 12px">Legacy dungeons and raids ranked by gold per hour: each boss's sellable drops &times; an estimated chance per kill &times; the region's average sale price (slow sellers count for less), plus raw gold from the Gold Farms tab. Set your own minutes per clear; transmog sells realm by realm, so treat prices as a guide.</p>
+    <div class="bf-grid" id="boe"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
+  <section data-view="goldfarms">
+  <div class="card">
+    <div class="card-head"><h2>Gold Farms</h2><span class="hint">Raw gold + vendor items + expected sellable loot per clear, turned into gold per hour. Edit the gold and vendor numbers on the gold sheet's "Gold farms" tab after a run; minutes are saved in this browser.</span></div>
+    <div id="goldfarms"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
   <section data-view="crafts">
   <div class="card">
     <div class="card-head">
@@ -117,7 +134,7 @@
   </section>
 </div>
 <div id="toast"></div>
-<script src="shell.js?v=5"></script>
-<script src="gold.js?v=10"></script>
+<script src="shell.js?v=6"></script>
+<script src="gold.js?v=11"></script>
 </body>
 </html>

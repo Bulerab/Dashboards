@@ -385,3 +385,27 @@ ol.steps { list-style: none; padding-left: 0; } ol.steps li { padding: 6px 0; bo
 .gc-best { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
 .gc-bx { display: grid; grid-template-columns: 24px 1fr auto auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 3px 0; }
 .gc-bx .gi { width: 22px; height: 22px; } .gc-bx span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .gc-bx em { font-style: normal; color: var(--muted); font-size: 11px; }
+/* crafts per hour */
+.cph { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted-2); margin-left: auto; }
+.cph input { width: 70px; height: 26px; text-align: right; padding: 0 6px; }
+.sf-gh .cph + .copy { margin-left: 8px; }
+.sf-sum small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+/* BOE farming */
+.bf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 14px; }
+.bf { background: linear-gradient(180deg, #1b1830, #141222); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.bf.top { border-color: rgba(242,198,109,.45); }
+.bf-h { display: flex; gap: 10px; align-items: center; } .bf-h h3 { font-family: Marcellus, serif; font-weight: 400; font-size: 19px; color: var(--text-strong); margin: 0; }
+.bf-g { margin-left: auto; text-align: right; } .bf-g b { display: block; font-size: 22px; font-weight: 800; color: var(--gold); } .bf-g small { color: var(--muted); font-size: 10.5px; }
+.bf-sum { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; background: rgba(0,0,0,.25); border-radius: 10px; padding: 8px 10px; }
+.bf-sum span { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
+.bf-sum b { font-size: 14px; color: var(--text-strong); text-transform: none; letter-spacing: 0; } .bf-sum input { width: 70px; height: 26px; text-align: right; padding: 0 6px; }
+.bf-i { display: grid; grid-template-columns: 24px minmax(0, 1fr) 48px 74px 64px; gap: 8px; align-items: center; font-size: 12.5px; padding: 4px 0; border-top: 1px dashed var(--line-2); }
+.bf-i .gi { width: 24px; height: 24px; } .bf-i > span:not(.n) { text-align: right; font-variant-numeric: tabular-nums; }
+.bf-i .n { min-width: 0; } .bf-i .n a { color: var(--text-strong); font-weight: 600; text-decoration: none; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bf-i small { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* gold farms */
+.gfr { display: grid; grid-template-columns: minmax(0, 2.4fr) repeat(3, 1fr) 90px 1.1fr; gap: 10px; align-items: center; padding: 9px 6px; border-top: 1px solid var(--line); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.gfr > span:not(:first-child) { text-align: right; } .gfr small { display: block; color: var(--muted); font-size: 11.5px; }
+.gfr-h { border-top: 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 800; }
+.gfr input { width: 70px; height: 28px; text-align: right; padding: 0 6px; } .gfr b.gold { color: var(--gold); font-size: 16px; }
+@media (max-width: 700px) { .bf-grid { grid-template-columns: 1fr; } .gfr { grid-template-columns: 1fr 1fr; } }

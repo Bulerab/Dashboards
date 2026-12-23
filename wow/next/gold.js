@@ -920,6 +920,10 @@ document.addEventListener('change', e => {
 /* ================================================================== Shuffles & farming (?page=market, Market section of Gold.gs) */
 let MARKET = null; try { MARKET = (JSON.parse(localStorage.getItem('wowSaved_market') || 'null') || {}).d || null; } catch (e) { MARKET = null; }
 let shufGroup = 'all', shufAll = new Set();
+/* Crafts per hour: starting guesses (cast + loot time); change them on the page, saved in this browser */
+const CPH_DEFAULT = { Prospecting: 400, Crushing: 600, Prisms: 150, Transmutations: 150, 'Recycling (Engineering)': 400, 'Shatter (Enchanting)': 600 };
+let CPH = {}; try { CPH = JSON.parse(localStorage.getItem('wowShufCph') || '{}'); } catch (e) { CPH = {}; }
+const cph = grp => CPH[grp] != null ? CPH[grp] : (CPH_DEFAULT[grp] || 300);
 const mPrice = m => (m ? (m.p != null ? m.p : m.mv) : null);
 function shuffleCalc(s, cut) {
   let cost = 0, value = 0, missIn = [], missOut = [];
@@ -942,13 +946,13 @@ function renderShuffles() {
       <div class="sf-io"><div><small>Buy</small>${s.ins.map(i => `<span class="sf-it">${icoFor(i.id)}<span>${num1(i.q)} × ${esc(i.n)} ${rk(i.rank)}</span><em>${mPrice(i.m) == null ? 'no price' : g(mPrice(i.m))}</em></span>`).join('')}</div>
         <div class="sf-arrow">&rarr;</div>
         <div><small>Get (average)</small>${s.outs.map(o => `<span class="sf-it">${icoFor(o.id)}<span>${num1(o.q)} × ${esc(o.n)} ${rk(o.rank)}</span><em>${mPrice(o.m) == null ? 'no price' : g(mPrice(o.m))}</em></span>`).join('')}</div></div>
-      <div class="sf-sum"><span>Cost <b>${g(x.cost)}</b></span><span>Sells for <b>${g(x.value)}</b></span><span>Profit per craft <b class="${profitCls(x.profit)}">${g(x.profit)}</b></span><span>Per 100 crafts <b class="${profitCls(x.profit)}">${g(x.profit * 100)}</b></span></div>
+      <div class="sf-sum"><span>Cost <b>${g(x.cost)}</b></span><span>Sells for <b>${g(x.value)}</b></span><span>Profit per craft <b class="${profitCls(x.profit)}">${g(x.profit)}</b></span><span>Per hour <small>(${int(cph(s.group))} crafts)</small><b class="${profitCls(x.profit)}">${g(Math.round(x.profit * cph(s.group)))}</b></span></div>
       ${x.missIn.length ? `<div class="sf-note">No AH price for ${esc(x.missIn.join(', '))}, counted as free.</div>` : ''}${s.note ? `<div class="sf-note">${esc(s.note)}</div>` : ''}</div>`; };
   const ord = (a, b) => (b.verdict !== 'none') - (a.verdict !== 'none') || b.profit - a.profit;
   if (shufGroup === 'all') {   // Summary: only what makes gold, by profession and who can do it
     const PROF = { Prospecting: 'Jewelcrafting', Crushing: 'Jewelcrafting', Prisms: 'Jewelcrafting', Transmutations: 'Alchemy', 'Recycling (Engineering)': 'Engineering', 'Shatter (Enchanting)': 'Enchanting' };
     const toonsWith = p => ((DATA && DATA.crafters) || []).filter(c => c.professions.some(x => x.name === p)).map(c => c.name);
-    const go = all.filter(x => x.verdict === 'go').sort(ord);
+    const go = all.filter(x => x.verdict === 'go').sort((a, b) => b.profit * cph(b.s.group) - a.profit * cph(a.s.group));
     const profs = [...new Set(go.map(x => PROF[x.s.group] || x.s.group))];
     $('shuffles').innerHTML = profs.length ? profs.map(p => `<div class="sf-group"><div class="sf-gh"><h3>${esc(p)}</h3><span class="hint">${toonsWith(p).length ? esc(toonsWith(p).join(', ')) : 'no crafter listed'}</span></div>
       <div class="sf-grid">${go.filter(x => (PROF[x.s.group] || x.s.group) === p).map(row).join('')}</div></div>`).join('')
@@ -961,6 +965,7 @@ function renderShuffles() {
     const shown = shufGroup === 'all' && !shufAll.has(gp) ? list.slice(0, 2) : list;
     const best = list[0];
     html += `<div class="sf-group"><div class="sf-gh"><h3>${esc(gp)}</h3><span class="hint">${list.filter(x => x.verdict === 'go').length} of ${list.length} worth it right now${best && best.verdict !== 'none' ? ` &middot; best: ${esc(best.s.name)} <b class="${profitCls(best.profit)}">${g(best.profit)}</b> per craft` : ''}</span>
+      <label class="cph">Crafts per hour <input type="number" min="1" max="5000" data-cph="${esc(gp)}" value="${cph(gp)}"></label>
       ${shufGroup === 'all' && list.length > 2 ? `<button type="button" class="copy" data-sall="${esc(gp)}">${shufAll.has(gp) ? 'Show top 2' : 'Show all ' + list.length}</button>` : ''}</div>
       <div class="sf-grid">${shown.map(row).join('')}</div></div>`;
   });
@@ -994,14 +999,14 @@ async function loadMarket() {
     console.warn('Market data failed to load:', e);
     if (!MARKET) { $('shuffles').innerHTML = $('farming').innerHTML = '<p class="empty">Shuffles and farming are not loaded yet: ' + esc(e.message) + '</p>'; return; }
   }
-  renderShuffles(); renderFarming();
+  renderShuffles(); renderFarming(); renderBoe(); renderGoldFarms();
 }
 document.addEventListener('click', e => {
   const sg = e.target.closest('[data-sgroup]'), sa = e.target.closest('[data-sall]');
   if (sg) { shufGroup = sg.dataset.sgroup; renderShuffles(); }
   if (sa) { const k = sa.dataset.sall; shufAll.has(k) ? shufAll.delete(k) : shufAll.add(k); renderShuffles(); }
 });
-if (MARKET) setTimeout(() => { renderShuffles(); renderFarming(); }, 0);
+if (MARKET) setTimeout(() => { renderShuffles(); renderFarming(); renderBoe(); renderGoldFarms(); }, 0);
 loadMarket();
 
 document.addEventListener('click', e => {
@@ -1023,6 +1028,72 @@ function inkPlay(d) {
       <div class="sf-sum"><span>Cost<b>${g(r.cost)}</b></span><span>Sells for<b>${g(r.price)}</b></span><span>Profit each<b class="pos">${g(r.profit)}</b></span><span>Sold/day<b>${num1(r.soldPerDay)}</b></span></div>
       <div class="gc-add"><input type="number" class="add-qty" min="1" max="10000" value="${planQty(r)}" aria-label="How many"><button type="button" class="copy add-btn" data-add="r:${r.rid}">Add to list</button></div></div>`; }).join('')}</div>`;
 }
+
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.cph; if (!k) return;
+  CPH[k] = Math.max(1, Number(e.target.value) || 1); try { localStorage.setItem('wowShufCph', JSON.stringify(CPH)); } catch (er) { /* blocked */ }
+  renderShuffles();
+});
+
+/* ================================================================== BOE farming: legacy dungeons & raids ranked by gold per hour */
+let boeKind = 'all', boeExp = '', boeShow = 24, boeOpen = new Set();
+let BOE_MIN = {}; try { BOE_MIN = JSON.parse(localStorage.getItem('wowBoeMins') || '{}'); } catch (e) { BOE_MIN = {}; }
+const boeMin = (place, type) => BOE_MIN[place] != null ? BOE_MIN[place] : ((MARKET && (MARKET.goldfarms || []).find(f => f.place === place) || {}).minutes || (type === 'Raid' ? 20 : 8));
+function boePlaces() {
+  const M = MARKET, cut = (M && M.ahCut) || 0.05, by = {};
+  ((M && M.boe) || []).forEach(([place, type, exp, boss, id, name, kind, chance, avg, sd, sr, ah]) => {
+    const p = by[place] || (by[place] = { place, type, exp, items: [], ev: 0 });
+    p.items.push({ boss, id, name, kind, chance, avg, sd, sr, ah });
+  });
+  return Object.values(by).map(p => {
+    const items = p.items.filter(i => boeKind === 'all' || i.kind === boeKind);
+    // Expected sale value per clear; a slow seller counts for less (scaled by sale rate, at least 10%)
+    const ev = items.reduce((s, i) => s + i.chance * i.avg * (1 - cut) * Math.max(0.1, Math.min(1, (i.sr || 0) * 3)), 0);
+    const f = ((M && M.goldfarms) || []).find(x => x.place === p.place);
+    const raw = f ? f.gold + f.vendor : 0, min = boeMin(p.place, p.type);
+    return Object.assign(p, { shown: items, ev, raw, min, gph: (ev + raw) * 60 / min });
+  }).filter(p => p.shown.length && (!boeExp || p.exp === boeExp)).sort((a, b) => b.gph - a.gph);
+}
+function renderBoe() {
+  const M = MARKET; if (!M) return;
+  if (!(M.boe || []).length) { $('boe').innerHTML = '<p class="empty">No dungeon loot scanned yet. The script\'s boeScan reads the Adventure Guide once (it takes a few runs), then the next price update fills this in.</p>'; return; }
+  const exps = [...new Set(M.boe.map(r => r[2]))];
+  if (!$('boe-exp').options.length) $('boe-exp').innerHTML = '<option value="">Every expansion</option>' + exps.map(x => `<option>${esc(x)}</option>`).join('');
+  const list = boePlaces(), shown = list.slice(0, boeShow);
+  $('boe').innerHTML = shown.map((p, n) => {
+    const top = p.shown.slice().sort((a, b) => b.chance * b.avg - a.chance * a.avg), open = boeOpen.has(p.place);
+    return `<div class="bf${n < 3 ? ' top' : ''}"><div class="bf-h"><span class="hs-rank">${n + 1}</span><div><h3>${esc(p.place)}</h3><div class="dim" style="font-size:12px">${esc(p.type)} &middot; ${esc(p.exp)} &middot; ${p.shown.length} sellable drop${p.shown.length === 1 ? '' : 's'}</div></div>
+        <div class="bf-g"><small>about</small><b>${g(Math.round(p.gph))}</b><small>per hour</small></div></div>
+      <div class="bf-sum"><span>Expected loot / clear<b>${g(Math.round(p.ev))}</b></span><span>Raw gold + vendor<b>${p.raw ? g(p.raw) : '<span class="dim">not set</span>'}</b></span>
+        <span>Minutes / clear<input type="number" min="1" max="240" data-boemin="${esc(p.place)}" value="${p.min}"></span></div>
+      <div class="bf-items">${top.slice(0, open ? 40 : 5).map(i => `<div class="bf-i">${icoFor(i.id)}<span class="n"><a href="https://www.wowhead.com/item=${i.id}" target="_blank" rel="noopener">${esc(i.name)}</a><small>${esc(i.kind)} &middot; ${esc(i.boss)}</small></span>
+        <span title="Estimated chance per kill">${(i.chance * 100).toFixed(i.chance < 0.1 ? 1 : 0)}%</span><span title="Average sale price (TSM, region)"><b>${g(Math.round(i.avg))}</b></span><span class="dim" title="Sold per day, whole region">${num1(i.sd)}/day</span></div>`).join('')}</div>
+      ${top.length > 5 ? `<button type="button" class="mc-more" data-boeopen="${esc(p.place)}">${open ? 'Show top 5' : 'All ' + top.length + ' drops'}</button>` : ''}</div>`; }).join('')
+    + (list.length > boeShow ? `<button type="button" class="mc-more" data-boemore style="grid-column:1/-1">Show more places (${list.length - boeShow} left)</button>` : '');
+}
+function renderGoldFarms() {
+  const M = MARKET; if (!M) return;
+  const boe = {}; boePlacesAll().forEach(p => { boe[p.place] = p.ev; });
+  const rows = (M.goldfarms || []).map(f => { const min = BOE_MIN[f.place] != null ? BOE_MIN[f.place] : f.minutes || 10, ev = boe[f.place] || 0;
+    return Object.assign({}, f, { min, ev, gph: (f.gold + f.vendor + ev) * 60 / min }); }).sort((a, b) => b.gph - a.gph);
+  $('goldfarms').innerHTML = rows.length ? `<div class="gfr gfr-h"><span>Place</span><span>Raw gold</span><span>Vendor items</span><span title="Expected BoE / pet / mount sales per clear, from BOE Farming">Sellable loot</span><span>Minutes</span><span>Gold / hour</span></div>` + rows.map(r => `<div class="gfr">
+      <span><b>${esc(r.place)}</b><small>${esc(r.type)}${r.note ? ' &middot; ' + esc(r.note) : ''}</small></span><span>${g(r.gold)}</span><span>${g(r.vendor)}</span><span>${r.ev ? g(Math.round(r.ev)) : '<span class="dim">—</span>'}</span>
+      <span><input type="number" min="1" max="240" data-boemin="${esc(r.place)}" value="${r.min}"></span><span><b class="gold">${g(Math.round(r.gph))}</b></span></div>`).join('')
+    : '<p class="empty">No gold farms on the gold sheet yet.</p>';
+}
+function boePlacesAll() { const k = boeKind, x = boeExp; boeKind = 'all'; boeExp = ''; const l = boePlaces(); boeKind = k; boeExp = x; return l; }
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-boekind]'), o = e.target.closest('[data-boeopen]');
+  if (k) { boeKind = k.dataset.boekind; boeShow = 24; document.querySelectorAll('[data-boekind]').forEach(x => x.classList.toggle('on', x === k)); renderBoe(); }
+  if (o) { const p = o.dataset.boeopen; boeOpen.has(p) ? boeOpen.delete(p) : boeOpen.add(p); renderBoe(); }
+  if (e.target.closest('[data-boemore]')) { boeShow += 24; renderBoe(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'boe-exp') { boeExp = e.target.value; renderBoe(); }
+  const m = e.target.dataset && e.target.dataset.boemin; if (!m) return;
+  BOE_MIN[m] = Math.max(1, Number(e.target.value) || 1); try { localStorage.setItem('wowBoeMins', JSON.stringify(BOE_MIN)); } catch (er) { /* blocked */ }
+  renderBoe(); renderGoldFarms();
+});
 
 function showSaved() {
   try {
