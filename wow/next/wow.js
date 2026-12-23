@@ -463,9 +463,12 @@ function pveCard(c) {
       ${c.logs && !c.logs.error ? `<div class="logs-line"><span>Warcraft Logs</span><span data-tip="Raid, by item level">Raid${pctHtml(c.logs.raidAvg)}</span><span data-tip="Mythic+, by key level">M+${pctHtml(c.logs.dungeonAvg)}</span>${c.logs.raidAvgAll != null || c.logs.dungeonAvgAll != null ? `<span data-tip="Compared with every player of the spec">Overall R${pctHtml(c.logs.raidAvgAll)} M+${pctHtml(c.logs.dungeonAvgAll)}</span>` : ''}<span class="mc-links">${profileLinks(c.name)}</span></div>` : `<div class="logs-line"><span class="mc-links">${profileLinks(c.name)}</span></div>`}
       <button type="button" class="mc-more" data-cardtoggle="${esc(c.name)}">${open ? 'Hide details' : 'Details'} <span class="chev">&#9662;</span></button>
     </div>
-    <div class="pvp-more">${vaultBlock(c)}${logsBlock(c)}<div class="pvp-more-grid" style="grid-template-columns:1fr 1fr"><div>${killsBlock(c)}${targetsBlock(c)}</div><div>${enchantBlock(c)}${weeklyChecks(c)}</div></div>
-      <div class="foot">Gear pulled ${esc(c.pulled || '-')}</div></div>
   </div>`;
+}
+function mcDetail(c) {
+  return `<div class="mc-detail" style="--accent:${accentFor(c.cls)}"><div class="mcd-head">${classIcon(c.cls)}<b>${esc(c.name)}</b><span class="hint">details &middot; gear pulled ${esc(c.pulled || '-')}</span>
+      <button type="button" class="mc-close" data-cardtoggle="${esc(c.name)}">Close &#10005;</button></div>
+    ${vaultBlock(c)}${logsBlock(c)}<div class="pvp-more-grid" style="grid-template-columns:1fr 1fr"><div>${killsBlock(c)}${targetsBlock(c)}</div><div>${enchantBlock(c)}${weeklyChecks(c)}</div></div></div>`;
 }
 
 function miniCard(c) {
@@ -483,7 +486,8 @@ function miniCard(c) {
 function sectionHtml(list, key) {
   BIS_ROWS = Math.max(0, ...list.map(c => (c.bis || []).map(parseBis).filter(Boolean).length));
   const open = list.find(c => openCard[key] === c.name && !c.error);
-  if (!open) return { cls: '', html: list.map(charCard).join('') };
+  if (key === 'pve') return { cls: open ? 'mc-has-open' : '', html: list.map(charCard).join('') + (open ? mcDetail(open) : '') };
+  if (!open || key === 'pvp') return { cls: '', html: list.map(charCard).join('') };
   return { cls: 'has-open', html: charCard(open) + list.filter(c => c !== open).map(c => c.error ? charCard(c) : miniCard(c)).join('') };
 }
 
@@ -769,53 +773,50 @@ function teamPanel(t) {
     const lv = ok.map(m => { const r = runOf(m, d); return r && r.timed ? r.level : 0; });
     return { d, short: (ok.map(m => runOf(m, d)).find(Boolean) || {}).short || '', min: Math.min(...lv), below: ok.filter(m => { const r = runOf(m, d); return !r || r.score < PER_DUNGEON; }).length };
   }).sort((a, b) => a.min - b.min || b.below - a.below);
-  const resTeam = ok.length ? Math.min(...ok.map(resilientLevel)) : 0;
-  const head = `<tr><th>Dungeon</th>${ok.map(m => `<th style="color:${classHex(m.cls)}">${classIcon(m.cls, 'sm')}${esc(m.name)}</th>`).join('')}<th>Whole team timed</th><th>Next team key</th></tr>`;
-  const focusSet = new Set(rows.slice(0, 3).map(r => r.d));   // the team's three weakest dungeons
+  const resTeam = ok.length ? Math.min(...ok.map(resilientLevel)) : 0, nextRes = resTeam + 1;
+  const focusSet = new Set(rows.slice(0, 3).map(r => r.d));
+  const done = ok.filter(m => m.score >= GOAL).length;
+  const needFor = rows.filter(r => r.min < nextRes).map(r => ({ r, who: ok.filter(m => { const x = runOf(m, r.d); return !x || !x.timed || x.level < nextRes; }) }));
+  // Summary tiles
+  const tiles = `<div class="tm-sum">
+    <div class="tm-t"><span>Team resilient</span><b>${resTeam ? '+' + resTeam : '-'}</b><small>everyone has timed every dungeon at this level</small></div>
+    <div class="tm-t next"><span>Next: resilient +${nextRes}</span>${needFor.length ? needFor.map(({ r, who }) => `<div class="tm-need"><b>${esc(r.short || r.d)} +${nextRes}</b> ${who.map(m => `<span style="color:${classHex(m.cls)}">${esc(m.name)}</span>`).join(', ')}</div>`).join('') : '<small>Already there</small>'}</div>
+    <div class="tm-t"><span>Keys for 3,600</span><b>+${goal.level - 1}&ndash;${goal.level}</b><small>timed in every dungeon &asymp; ${PER_DUNGEON} points each</small></div>
+    <div class="tm-t"><span>At 3,600</span><b>${done}<i>/${ok.length}</i></b><small>${ok.filter(m => m.score < GOAL).map(m => `${esc(m.name)} ${Math.ceil(GOAL - m.score)}`).join(' &middot; ') || 'everyone made it'}</small></div>
+  </div>`;
+  // Dungeon grid: one row per dungeon, one chip per player (score on hover), click a row for details
+  const cols = `grid-template-columns: minmax(170px, 1.4fr) repeat(${ok.length}, minmax(54px, 1fr)) 96px`;
+  const head = `<div class="dg-row dg-head" style="${cols}"><span>Dungeon</span>${ok.map(m => `<span style="color:${classHex(m.cls)}">${classIcon(m.cls, 'sm')}${esc(m.name)}</span>`).join('')}<span>Team &rsaquo; next</span></div>`;
   const body = rows.map(r => {
-    const focus = focusSet.has(r.d);
-    const dkey = t.name + '|' + r.d, dOpen = openDungeon.has(dkey);
-    return `<tr class="${focus ? 'focus' : ''}"><td>${esc(r.d)}${focus ? '<span class="tag-focus">FOCUS</span>' : ''}<button type="button" class="dbtn" data-dungeon="${esc(dkey)}">${dOpen ? 'Collapse &#9652;' : 'Details &#9662;'}</button></td>` +
-      ok.map(m => { const x = runOf(m, r.d); return `<td class="cell">${x ? `<span class="lv ${lvClass(x.score)}${x.timed ? '' : ' untimed'}" data-tip="${esc(m.name)}: +${x.level} ${x.timed ? 'timed' + (x.upgrades > 1 ? ' (+' + x.upgrades + ')' : '') : 'not timed'}, ${x.score.toFixed(1)} points">+${x.level}</span><span class="sc">${x.score.toFixed(0)}</span>` : '<span class="empty">-</span>'}</td>`; }).join('') +
-      `<td><b${r.min === resTeam ? ' class="res-limit" data-tip="This dungeon sets the team resilient level"' : ''}>${r.min ? '+' + r.min : '-'}</b></td><td><b style="color:${focus ? '#ff9d6e' : 'var(--ok)'}">+${Math.max(r.min + 1, 2)}</b></td></tr>` +
-      (dOpen ? `<tr class="drow"><td colspan="${ok.length + 3}">${dungeonDetails(t.name, r.d, ok)}</td></tr>` : '');
+    const focus = focusSet.has(r.d), dkey = t.name + '|' + r.d, dOpen = openDungeon.has(dkey);
+    return `<div class="dg-row${focus ? ' focus' : ''}${dOpen ? ' open' : ''}" style="${cols}" data-dungeon="${esc(dkey)}">
+      <span class="dg-name"><span class="chev">&#9656;</span>${esc(r.d)}${focus ? '<em>focus</em>' : ''}</span>` +
+      ok.map(m => { const x = runOf(m, r.d); return x ? `<span class="dg-c"><span class="lv ${lvClass(x.score)}${x.timed ? '' : ' untimed'}" data-tip="${esc(m.name)}: +${x.level} ${x.timed ? 'timed' + (x.upgrades > 1 ? ' (+' + x.upgrades + ')' : '') : 'not timed'} &middot; ${x.score.toFixed(1)} points">${x.level}</span></span>` : '<span class="dg-c"><span class="empty">-</span></span>'; }).join('') +
+      `<span class="dg-team"><b class="${r.min === resTeam ? 'lim' : ''}">${r.min ? '+' + r.min : '-'}</b><i>&rsaquo;</i><b class="nx">+${Math.max(r.min + 1, 2)}</b></span></div>` +
+      (dOpen ? `<div class="dg-det">${dungeonDetails(t.name, r.d, ok)}</div>` : '');
   }).join('');
-  const near = goal.table.filter(([l]) => l >= goal.level - 2 && l <= goal.level + 1).map(([l, sc]) => `+${l} &asymp; ${Math.round(sc)}`).join(', ');
-  const goalLine = `<p class="hint" style="margin:0 0 10px">3,600 needs about ${PER_DUNGEON} points in each dungeon. From the team's own timed runs: ${near || 'no timed runs yet'},
-    so timing roughly <b>+${goal.level - 1} to +${goal.level}</b> in every dungeon gets there.
-    Team resilient level: <b>${resTeam ? '+' + resTeam : 'not yet'}</b> (the lowest level every player has timed in every dungeon).
-    <b style="color:#ff9d6e">FOCUS</b> marks the team's three weakest dungeons: push these first to raise the resilient level.</p>`;
   const cards = t.members.map(base => {
     const m = shownMember(t.name, base);
     const toons = toonsOf(base);
-    const swap = toons.length > 1 ? `<div class="picker"><span class="pl">${esc(base.player || base.name)}'s toons</span><div class="row">${toons.map(o =>
-      `<button type="button" class="pick${o === m ? ' on' : ''}" data-teampick="${esc(t.name + '|' + base.name + '|' + o.name)}" style="${o === m ? '' : 'color:' + classHex(o.cls)}" title="${esc(o.name)}">${esc(o.name)}</button>`).join('')}</div></div>` : '';
-    if (m.error) return `<div class="member"><div class="mh"><span class="mn">${esc(m.name)}</span></div><p class="empty">Not found on Raider.io (${esc(m.error)})</p>${swap}</div>`;
+    const swap = toons.length > 1 ? `<div class="tm-pick">${toons.map(o =>
+      `<button type="button" class="pick${o === m ? ' on' : ''}" data-teampick="${esc(t.name + '|' + base.name + '|' + o.name)}" style="${o === m ? '' : 'color:' + classHex(o.cls)}" title="Show ${esc(o.name)}">${esc(o.name)}</button>`).join('')}</div>` : '';
+    if (m.error) return `<div class="tm-p"><div class="tm-ph"><b>${esc(m.name)}</b></div><p class="empty">Not found on Raider.io (${esc(m.error)})</p>${swap}</div>`;
     const res = resilientLevel(m), gap = Math.max(0, GOAL - m.score);
-    const ench = (m.missingEnchants || []).length
-      ? `<span class="pill bad">Missing enchant: ${esc(m.missingEnchants.map(slotName).join(', '))}</span>` : `<span class="pill ok">Enchants OK</span>`;
-    const dia = m.diamond ? `<span class="pill ok">Eversong Diamond</span>` : `<span class="pill bad">No Eversong Diamond</span>`;
+    const flags = [(m.missingEnchants || []).length ? `<span class="pill bad" data-tip="${esc(m.missingEnchants.map(slotName).join(', '))}">Enchants</span>` : '', m.diamond ? '' : '<span class="pill bad">No diamond</span>'].join('');
     const weakest = (m.runs || []).slice().sort((a, b) => a.score - b.score).slice(0, 2).map(r => `${r.short} +${r.level}`).join(', ');
-    return `<div class="member" style="--accent:${accentFor(m.cls)};${classBg(m.cls)}">
-      <div class="mh"><div>${classIcon(m.cls, 'sm')}<span class="mn" style="color:${classHex(m.cls)}">${esc(m.name)}</span> ${profileLinks(m.name, m.realm, m.region)}</div><span class="mr" style="color:${esc(m.color || '#fff')}">${f1(m.score)}</span></div>
-      <div class="ms">${esc(m.spec)} ${esc(m.cls)} &middot; ${esc(m.realmName || m.realm)}</div>
-      <div class="row2"><span>ilvl <b>${f2(m.ilvl)}</b></span><span class="res-badge${res && res === resTeam ? ' low' : ''}" data-tip="Highest level timed in every dungeon">Resil ${res ? '+' + res : '-'}</span><span>${gap ? `To 3,600 <b>${Math.ceil(gap)}</b>` : '<b style="color:var(--ok)">3,600 reached</b>'}</span></div>
-      <div class="meter" style="margin-top:6px"><div style="width:${Math.min(100, m.score / GOAL * 100).toFixed(1)}%"></div></div>
-      ${weakest ? `<div class="row2"><span>Lowest: <b>${esc(weakest)}</b></span></div>` : ''}
-      <div class="chips">${ench}${dia}</div>${swap}</div>`;
+    return `<div class="tm-p" style="--accent:${accentFor(m.cls)}">
+      <div class="tm-ph">${classIcon(m.cls, 'sm')}<b style="color:${classHex(m.cls)}">${esc(m.name)}</b><span class="tm-sc" style="color:${esc(m.color || '#fff')}">${f1(m.score)}</span></div>
+      <div class="tm-ps">${esc(m.spec)} ${esc(m.cls)} &middot; ilvl ${f2(m.ilvl)} ${profileLinks(m.name, m.realm, m.region)}</div>
+      <div class="meter"><div style="width:${Math.min(100, m.score / GOAL * 100).toFixed(1)}%"></div></div>
+      <div class="tm-pr"><span class="res-badge${res && res === resTeam ? ' low' : ''}">Resil ${res ? '+' + res : '-'}</span><span>${gap ? 'To go <b>' + Math.ceil(gap) + '</b>' : '<b style="color:var(--ok)">3,600 &#10003;</b>'}</span>${flags || '<span class="pill ok">Gear OK</span>'}</div>
+      ${weakest ? `<div class="tm-low">Lowest: <b>${esc(weakest)}</b></div>` : ''}${swap}</div>`;
   }).join('');
-  const nextRes = resTeam + 1;
-  const needFor = rows.filter(r => r.min < nextRes);
-  const resStrip = `<div class="res-strip">
-      <div class="res-big"><span class="k">Team resilient</span><span class="v">${resTeam ? '+' + resTeam : '-'}</span><span class="hint">every player has timed every dungeon at this level</span></div>
-      <div class="res-next"><span class="k">To reach resilient +${nextRes}</span>${needFor.length ? needFor.map(r => {
-        const who = ok.filter(m => { const x = runOf(m, r.d); return !x || !x.timed || x.level < nextRes; }).map(m => m.name);
-        return `<span class="res-need" data-tip="Still needs a timed +${nextRes}: ${esc(who.join(', '))}">${esc(r.short || r.d)} <b>+${nextRes}</b> <span class="hint">(${who.length})</span></span>`; }).join('') : '<span class="hint">Already there</span>'}</div>
-    </div>`;
-  return `<div class="card"><div class="card-head"><h2>${esc(t.name)} <span class="hint">${esc(t.day || '')}</span></h2><span class="hint">Green 450+, yellow within 30, red lower; dashed = not timed</span></div>
-    ${resStrip}${goalLine}<div class="table-wrap"><table class="matrix"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-    <div class="members">${cards}</div>
-    <div class="sec"><div class="sec-title"><span>Group toolkit</span><span class="hint">updates with the toons picked above</span></div>${toolkitHtml(ms)}</div></div>`;
+  return `<div class="card tm-card"><div class="card-head"><h2>${esc(t.name)} <span class="hint">${esc(t.day || '')}s</span></h2>
+      <span class="legend"><span><span class="lv good">18</span> 450+</span><span><span class="lv mid">16</span> within 30</span><span><span class="lv low">14</span> lower</span><span><span class="lv good untimed">15</span> not timed</span></span></div>
+    ${tiles}
+    <div class="dg">${head}${body}</div>
+    <div class="tm-players">${cards}</div>
+    <details class="tm-kit"><summary>Group toolkit <span class="hint">buffs, dispels, lust and battle rez for the toons picked above</span></summary>${toolkitHtml(ms)}</details></div>`;
 }
 
 

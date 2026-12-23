@@ -169,3 +169,65 @@ a.stat-box::after { content: '\203A'; position: absolute; right: 14px; top: 50%;
 .mc-links { margin-left: auto; }
 .mc-chips { grid-template-columns: 1.25fr 1.1fr .75fr; }
 .stat-box p { overflow-wrap: anywhere; } div.stat-box p { font-size: 20px; }
+
+/* ---- PvE cards: rows line up across cards (subgrid) and never shrink when one is opened ---- */
+#pve.chars { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); row-gap: 0; column-gap: 16px; align-items: stretch; }
+#pve .mcard { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 12px; padding: 16px 18px; margin-bottom: 16px; align-content: start; }
+#pve .mcard .pvp-sum { display: contents; }
+#pve .mcard .mc-bis, #pve .mcard .mc-vault, #pve .mcard .mc-chips, #pve .mcard .logs-line, #pve .mcard .mc-more { margin-top: 0; }
+#pve .mcard .mc-more { align-self: end; }
+#pve .mcard .mc-chips { align-self: start; }
+.mc-sub { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+#pve .mcard.open { border-color: color-mix(in srgb, var(--accent) 65%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 12px 30px rgba(0,0,0,.35); }
+#pve .mcard.open .mc-more { border-style: solid; border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: #fff; }
+.mc-detail { grid-column: 1 / -1; margin-bottom: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 14%, #16132a), #121020 140px); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: var(--radius); padding: 16px 20px; box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+.mcd-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.mcd-head b { font-family: Marcellus, serif; font-weight: 400; font-size: 22px; color: var(--text-strong); }
+.mc-close { margin-left: auto; background: transparent; border: 1px solid var(--line-2); color: var(--muted-2); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.mc-close:hover { border-color: var(--void); color: #fff; }
+@media (max-width: 760px) { #pve.chars { grid-template-columns: 1fr; } .mc-detail .pvp-more-grid { grid-template-columns: 1fr !important; } }
+
+/* ---- Mythic+ team view ---- */
+.tm-card .legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted-2); flex-wrap: wrap; }
+.tm-card .legend .lv { margin-right: 4px; }
+.tm-sum { display: grid; grid-template-columns: 1fr 1.5fr 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+.tm-t { background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
+.tm-t > span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--gold); font-weight: 700; }
+.tm-t > b { font-size: 28px; font-weight: 800; color: var(--text-strong); line-height: 1.1; }
+.tm-t > b i { font-style: normal; color: var(--muted); font-size: .6em; }
+.tm-t small { color: var(--muted-2); font-size: 11.5px; line-height: 1.4; }
+.tm-t.next { border-color: rgba(242,198,109,.35); }
+.tm-need { font-size: 13px; color: var(--muted-2); margin-top: 3px; } .tm-need b { color: var(--text-strong); margin-right: 4px; }
+.dg { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; overflow-x: auto; }
+.dg-row { display: grid; align-items: center; gap: 6px; padding: 7px 14px; border-top: 1px solid var(--line); min-width: 640px; }
+.dg-row:first-child { border-top: 0; }
+.dg-head { background: rgba(255,255,255,.03); font-size: 12px; font-weight: 700; color: var(--muted-2); }
+.dg-head > span:not(:first-child) { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-row[data-dungeon] { cursor: pointer; transition: background .12s; }
+.dg-row[data-dungeon]:hover { background: rgba(157,123,255,.07); }
+.dg-row.focus { box-shadow: inset 3px 0 0 var(--gold); }
+.dg-name { font-weight: 600; color: var(--text-strong); font-size: 13.5px; display: flex; align-items: center; gap: 7px; }
+.dg-name .chev { color: var(--muted); font-size: 11px; transition: transform .15s; }
+.dg-row.open .chev { transform: rotate(90deg); color: var(--gold); }
+.dg-name em { font-style: normal; font-size: 9.5px; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; color: #1a1206; background: var(--gold); border-radius: 999px; padding: 1px 7px; }
+.dg-c { text-align: center; }
+.dg .lv, .tm-card .legend .lv { display: inline-block; min-width: 34px; padding: 3px 0; border-radius: 7px; font-weight: 800; font-size: 13px; text-align: center; }
+.dg-team { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 13.5px; }
+.dg-team b { color: var(--text-strong); } .dg-team b.lim { color: var(--bad); } .dg-team b.nx { color: var(--ok); } .dg-team i { color: var(--muted); font-style: normal; }
+.dg-det { padding: 10px 16px 12px 36px; background: rgba(0,0,0,.25); border-top: 1px solid var(--line); font-size: 13px; }
+.dg-det .ddet { display: grid; gap: 6px; }
+.tm-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 18px; }
+.tm-p { background: var(--card-2); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; padding: 11px 13px; display: flex; flex-direction: column; gap: 6px; }
+.tm-ph { display: flex; align-items: center; gap: 4px; } .tm-ph b { font-size: 15px; }
+.tm-sc { margin-left: auto; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+.tm-ps { font-size: 11.5px; color: var(--muted-2); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.tm-ps .links { margin-left: auto; transform: scale(.85); transform-origin: right center; }
+.tm-pr { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted-2); } .tm-pr b { color: var(--text-strong); }
+.tm-low { font-size: 11.5px; color: var(--muted); } .tm-low b { color: var(--text); font-weight: 600; }
+.tm-pick { display: flex; gap: 4px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
+.tm-pick .pick { flex: 1; min-width: 0; padding: 3px 6px; font-size: 11.5px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; cursor: pointer; font-weight: 700; }
+.tm-pick .pick.on { background: rgba(157,123,255,.22); border-color: var(--void); color: #fff; }
+.tm-kit { margin-top: 18px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.tm-kit summary { cursor: pointer; font-weight: 700; color: var(--text-strong); }
+.tm-kit[open] summary { margin-bottom: 12px; }
+@media (max-width: 900px) { .tm-sum { grid-template-columns: 1fr 1fr; } }
