@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="base.css?v=1">
-<link rel="stylesheet" href="midnight.css?v=14">
+<link rel="stylesheet" href="midnight.css?v=15">
 <link rel="stylesheet" href="gold.css?v=1">
 </head>
 <body data-page="gold">
@@ -77,6 +77,10 @@
 
   <section data-view="boe">
   <div class="card">
+    <div class="card-head"><h2>This week's farm runs</h2></div>
+    <div id="farmlock"><p class="empty">Loading…</p></div>
+  </div>
+  <div class="card">
     <div class="card-head"><h2>BOE Farming</h2>
       <div class="gc-tools"><div class="filters"><button type="button" class="chip on" data-boekind="all">Everything</button><button type="button" class="chip" data-boekind="Transmog">Transmog</button><button type="button" class="chip" data-boekind="Mount">Mounts</button><button type="button" class="chip" data-boekind="Pet">Battle pets</button><button type="button" class="chip" data-boekind="Recipe">Recipes</button></div>
       <select id="boe-exp"></select></div></div>
@@ -135,6 +139,6 @@
 </div>
 <div id="toast"></div>
 <script src="shell.js?v=6"></script>
-<script src="gold.js?v=12"></script>
+<script src="gold.js?v=13"></script>
 </body>
 </html>

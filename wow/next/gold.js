@@ -999,7 +999,7 @@ async function loadMarket() {
     console.warn('Market data failed to load:', e);
     if (!MARKET) { $('shuffles').innerHTML = $('farming').innerHTML = '<p class="empty">Shuffles and farming are not loaded yet: ' + esc(e.message) + '</p>'; return; }
   }
-  renderShuffles(); renderFarming(); renderBoe(); renderGoldFarms();
+  renderShuffles(); renderFarming(); renderBoe(); renderGoldFarms(); renderFarmLock();
 }
 document.addEventListener('click', e => {
   const sg = e.target.closest('[data-sgroup]'), sa = e.target.closest('[data-sall]');
@@ -1095,6 +1095,55 @@ document.addEventListener('change', e => {
   BOE_MIN[m] = Math.max(1, Number(e.target.value) || 1); try { localStorage.setItem('wowBoeMins', JSON.stringify(BOE_MIN)); } catch (er) { /* blocked */ }
   renderBoe(); renderGoldFarms();
 });
+
+/* ================================================================== Farm lockouts: which 90s have cleared a raid this week (?page=farmlock) */
+let FARMLOCK = null, farmRaid = 'Firelands';
+try { farmRaid = localStorage.getItem('wowFarmRaid') || 'Firelands'; } catch (e) { /* blocked */ }
+function weekResetMs() {
+  const d = new Date(), r = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 15));
+  while (r.getUTCDay() !== 2 || r > d) r.setUTCDate(r.getUTCDate() - 1);
+  return r.getTime();
+}
+function farmTicks() {
+  let t = null; try { t = JSON.parse(localStorage.getItem('wowFarmTicks') || 'null'); } catch (e) { t = null; }
+  if (!t || t.week !== weekResetMs()) t = { week: weekResetMs(), ticks: {} };   // new week: everything unticked
+  return t;
+}
+function renderFarmLock() {
+  const el = $('farmlock'); if (!el || el.id !== 'farmlock') return;
+  if (!FARMLOCK) { el.innerHTML = '<p class="empty">Loading your level 90s…</p>'; return; }
+  const raids = new Set(['Firelands']);
+  ((MARKET && MARKET.goldfarms) || []).forEach(f => /raid/i.test(f.type) && raids.add(f.place));
+  ((MARKET && MARKET.boe) || []).forEach(r => r[1] === 'Raid' && raids.add(r[0]));
+  FARMLOCK.toons.forEach(t => Object.keys(t.locks).forEach(k => raids.add(k)));
+  const T = farmTicks(), toons = FARMLOCK.toons.slice().sort((a, b) => a.name.localeCompare(b.name));
+  let done = 0;
+  const rows = toons.map(t => {
+    const l = t.locks[farmRaid], auto = !!(l && l.total && l.killed >= l.total), key = farmRaid + '|' + t.name, on = auto || !!T.ticks[key];
+    if (on) done++;
+    return `<label class="fl${on ? ' on' : ''}"><input type="checkbox" data-farmtick="${esc(key)}"${on ? ' checked' : ''}${auto ? ' disabled' : ''}>
+      <span><b>${esc(t.name)}</b><small>${esc(t.cls)}${l ? ' &middot; ' + (auto ? 'cleared' : l.killed + '/' + (l.total || '?') + ' bosses') + (l.mode ? ' (' + esc(l.mode) + ')' : '') : ''}</small></span></label>`;
+  }).join('');
+  el.innerHTML = `<div class="fl-head"><select id="farm-raid">${[...raids].sort().map(r => `<option${r === farmRaid ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>
+      <span class="fl-count"><b>${done}</b> of ${toons.length} done this week</span><span class="hint">Ticked automatically once Blizzard shows the clear (after you log out); tick by hand if it hasn't caught up. Unticks at the Tuesday reset.</span></div>
+    <div class="fl-grid">${rows || '<p class="empty">No level 90 characters found.</p>'}</div>`;
+}
+async function loadFarmLock() {
+  try {
+    const d = await fetch(WEBAPP_URL + '?page=farmlock', { cache: 'no-store' }).then(r => r.json());
+    if (!d.toons) throw new Error(d.error || 'no data');
+    FARMLOCK = d;
+  } catch (e) { const el = $('farmlock'); if (el && el.id === 'farmlock') el.innerHTML = '<p class="empty">Couldn\'t load lockouts: ' + esc(e.message) + '</p>'; return; }
+  renderFarmLock();
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'farm-raid') { farmRaid = e.target.value; try { localStorage.setItem('wowFarmRaid', farmRaid); } catch (er) { /* blocked */ } renderFarmLock(); }
+  const k = e.target.dataset && e.target.dataset.farmtick; if (!k) return;
+  const T = farmTicks(); if (e.target.checked) T.ticks[k] = true; else delete T.ticks[k];
+  try { localStorage.setItem('wowFarmTicks', JSON.stringify(T)); } catch (er) { /* blocked */ }
+  renderFarmLock();
+});
+loadFarmLock();
 
 function showSaved() {
   try {

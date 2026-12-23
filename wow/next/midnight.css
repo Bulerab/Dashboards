@@ -409,3 +409,12 @@ ol.steps { list-style: none; padding-left: 0; } ol.steps li { padding: 6px 0; bo
 .gfr-h { border-top: 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 800; }
 .gfr input { width: 70px; height: 28px; text-align: right; padding: 0 6px; } .gfr b.gold { color: var(--gold); font-size: 16px; }
 @media (max-width: 700px) { .bf-grid { grid-template-columns: 1fr; } .gfr { grid-template-columns: 1fr 1fr; } }
+/* farm lockouts */
+.fl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+.fl-head .hint { flex-basis: 100%; }
+.fl-count { font-size: 13px; color: var(--muted-2); } .fl-count b { color: var(--gold); font-size: 16px; }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.fl { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0,0,0,.2); cursor: pointer; }
+.fl input { width: 18px; height: 18px; accent-color: #f2c66d; flex: none; }
+.fl b { display: block; color: var(--text-strong); font-size: 13.5px; } .fl small { display: block; color: var(--muted); font-size: 11.5px; }
+.fl.on { border-color: rgba(242,198,109,.5); background: rgba(242,198,109,.08); } .fl.on b { color: var(--gold); }

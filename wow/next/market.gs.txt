@@ -172,3 +172,46 @@ function boeScan() {
   props.deleteProperty('BOE_STATE');
   return 'Done: ' + (sh.getLastRow() - 1) + ' sellable drops';
 }
+
+/* ================================================================
+ * Farm lockouts (added 2026-12-23): which max-level toons have killed old-raid bosses since the weekly reset.
+ * Toons = hub "Sheets" tab characters + gold sheet Settings A18:B40 (crafters). Served at doGet ?page=farmlock, cached 10 minutes.
+ * Blizzard updates a character's kills after they log out, so a fresh clear can take a little while to show.
+ * ================================================================ */
+var FARM_LEVEL = 90;
+function farmLockData_(fresh) {
+  var cache = CacheService.getScriptCache();
+  if (!fresh) { var hit = cache.get('farmlock'); if (hit) return JSON.parse(hit); }
+  var ss = goldOpenSheet_(), set = goldSettings_(ss), token = goldToken_(set.region);
+  var seen = {}, toons = [];
+  var add = function (name, realm) {
+    name = String(name || '').trim(); if (!name) return;
+    var k = name.toLowerCase(); if (seen[k]) return; seen[k] = 1;
+    toons.push({ name: name, realm: (String(realm || '').trim() || set.realm || 'eldrethalas').toLowerCase().replace(/[^a-z-]/g, '') });
+  };
+  try { characters_().forEach(function (c) { add(c.name); }); } catch (e) { /* hub not reachable */ }
+  ss.getSheetByName('Settings').getRange('A18:B40').getValues().forEach(function (r) { add(r[0], r[1]); });
+  var base = 'https://' + set.region + '.api.blizzard.com/profile/wow/character/', q = '?namespace=profile-' + set.region + '&locale=en_US';
+  var prof = goldFetchAll_(toons.map(function (t) { return base + t.realm + '/' + encodeURIComponent(t.name.toLowerCase()) + q; }), token);
+  var max = toons.filter(function (t, i) { return prof[i] && prof[i].level >= FARM_LEVEL; });
+  var maxProf = prof.filter(function (p) { return p && p.level >= FARM_LEVEL; });
+  var raids = goldFetchAll_(max.map(function (t) { return base + t.realm + '/' + encodeURIComponent(t.name.toLowerCase()) + '/encounters/raids' + q; }), token);
+  var since = lastResetMs_(), out = { generated: Utilities.formatDate(new Date(), 'America/Chicago', 'yyyy-MM-dd HH:mm') + ' CT', reset: since, toons: [] };
+  max.forEach(function (t, i) {
+    var p = maxProf[i], locks = {};
+    ((raids[i] || {}).expansions || []).forEach(function (x) {
+      (x.instances || []).forEach(function (inst) {
+        (inst.modes || []).forEach(function (m) {
+          var pr = m.progress || {}, n = 0;
+          (pr.encounters || []).forEach(function (e) { if (e.last_kill_timestamp >= since) n++; });
+          if (!n) return;
+          var name = inst.instance.name, cur = locks[name];
+          if (!cur || n > cur.killed) locks[name] = { killed: n, total: pr.total_count || 0, mode: (m.difficulty && m.difficulty.name) || '' };
+        });
+      });
+    });
+    out.toons.push({ name: p.name || t.name, cls: (p.character_class && p.character_class.name) || '', level: p.level, locks: locks });
+  });
+  try { cache.put('farmlock', JSON.stringify(out), 600); } catch (e) { /* too big */ }
+  return out;
+}
