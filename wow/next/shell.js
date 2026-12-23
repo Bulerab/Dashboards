@@ -37,8 +37,8 @@
   function paintViews() {
     if (page !== 'personal') return;
     const v = curView();
-    document.querySelectorAll('[data-view]').forEach(el => { el.hidden = !el.dataset.view.split(' ').includes(v); });
-    body.dataset.view = v;
+    document.querySelectorAll('section[data-view]').forEach(el => { el.hidden = !el.dataset.view.split(' ').includes(v); });
+    body.dataset.mnview = v;
   }
   window.addEventListener('hashchange', () => { paintNav(); paintViews();
     const h = location.hash.slice(1), el = !VIEWS.includes(h) && h && document.getElementById(h);

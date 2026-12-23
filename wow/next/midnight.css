@@ -162,3 +162,6 @@ table th { color: var(--muted-2); }
 @media (max-width: 1050px) { .hero { grid-template-columns: 1fr 1fr; } .hero-sched { grid-column: 1 / -1; } }
 @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } .mn-brand b { font-size: 24px; } .mc-nums > div { min-width: 0; } .mc-chips { grid-template-columns: 1fr; }
   .chars { grid-template-columns: 1fr; } body { padding: 12px; } }
+/* numbers read better in Inter than in Marcellus */
+.h-reset b, .hv-n, .stat-box p, .mc-lbl b { font-family: Inter, sans-serif !important; font-weight: 800 !important; letter-spacing: -.01em; }
+.h-reset b { font-size: 30px; } .hv-n { font-size: 17px; } .stat-box p { font-size: 26px; } .mc-lbl b { font-size: 15px; }
