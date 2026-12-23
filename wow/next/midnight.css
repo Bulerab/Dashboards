@@ -345,3 +345,12 @@ ol.steps { list-style: none; padding-left: 0; } ol.steps li { padding: 6px 0; bo
 .st-r { color: var(--text); font-size: 12.5px; text-align: right; min-width: 92px; font-variant-numeric: tabular-nums; }
 .st-toon ol.steps li .st-sub { grid-column: 2 / -1; margin: 4px 0 0; display: flex; gap: 8px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .st-sub > span:first-child { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .08em; font-weight: 800; min-width: 34px; padding-top: 1px; }
+/* filter panel above tables */
+.fbar { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; background: rgba(0,0,0,.22); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.fb-f { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 800; }
+.fb-in { display: flex; align-items: center; gap: 5px; }
+.fb-in em { font-style: normal; color: var(--gold); font-size: 14px; }
+.fb-in input { width: 100%; min-width: 0; height: 32px; padding: 0 8px; text-align: right; font-size: 14px; font-weight: 700; }
+.fb-in i { font-style: normal; color: var(--muted-2); font-size: 12px; }
+.fb-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; grid-column: span 2; justify-content: flex-end; }
+.fcount { color: var(--muted-2); font-size: 12px; }

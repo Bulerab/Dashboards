@@ -81,7 +81,16 @@ const FILTER_FIELDS = [
   { k: 'deProfit', label: 'Disenchant profit at least', step: '10', unit: 'g' },
 ];
 let filters = { hot: {}, makers: {}, crafts: {} };
-try { const f = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'); ['hot', 'makers', 'crafts'].forEach(k => { if (f[k]) filters[k] = f[k]; }); } catch (e) { /* storage blocked */ }
+const CRAFT_DEFAULTS = { soldPerDay: 10, profit: 200, margin: 100 };   // Other professions: sold/day 10+, profit 200g+, margin 100%+
+try { const f = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'); ['hot', 'makers'].forEach(k => { if (f[k]) filters[k] = f[k]; });
+  filters.crafts = f.craftsV2 || Object.assign({}, CRAFT_DEFAULTS); } catch (e) { filters.crafts = Object.assign({}, CRAFT_DEFAULTS); }
+const saveFilters = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({ hot: filters.hot, makers: filters.makers, craftsV2: filters.crafts })); } catch (e) { /* storage blocked */ } };
+/** Filter panel above a table: one "at least" box per field, saved in this browser. */
+function filterBar(table, keys, defaults) {
+  const box = k => { const f = FILTER_FIELDS.find(x => x.k === k);
+    return `<label class="fb-f"><span>${f.label.replace(' at least', '')}</span><span class="fb-in"><em>&ge;</em><input type="number" data-ftable="${table}" data-fk="${k}" step="${f.step}" value="${filters[table][k] ?? ''}" placeholder="any">${f.unit ? `<i>${f.unit}</i>` : ''}</span></label>`; };
+  return `<div class="fbar">${keys.map(box).join('')}<div class="fb-btns">${defaults ? `<button type="button" class="copy" data-freset="${table}">Defaults</button>` : ''}<button type="button" class="copy" data-fclear="${table}">Show all</button><span class="fcount" id="${table}-count"></span></div></div>`;
+}
 const filterOn = t => FILTER_FIELDS.some(f => filters[t][f.k] != null && filters[t][f.k] !== '');
 function passes(table, row) {
   return FILTER_FIELDS.every(f => {
@@ -548,10 +557,10 @@ function craftsTable(bodyOnly) {
   const head = `<tr><th>Item</th><th>Kind</th><th>Expansion</th><th class="num">Cost to craft</th><th class="num" title="The cheapest listing, or TSM's average sale price when that is lower">Sell price</th><th class="num">Listed</th>`
     + `<th class="num" title="TSM: average sold per day across the US region">Sold/day</th><th class="num" title="TSM: share of auctions that sell">Sale rate</th>`
     + `<th class="num">Profit each</th><th class="num">Margin</th><th class="num" title="Expected materials from disenchanting one, after the AH cut (best guess)">Disenchant value</th>`
-    + `<th class="num" title="Disenchant value minus the cost to craft">Disenchant profit</th><th>Add to list</th></tr>`
-    + filterRow('crafts', [null, null, null, null, 'price', null, 'soldPerDay', 'saleRate', 'profit', 'margin', null, 'deProfit', null]);
+    + `<th class="num" title="Disenchant value minus the cost to craft">Disenchant profit</th><th>Add to list</th></tr>`;
+  if (!document.querySelector('#craft-filters .fbar')) $('craft-filters').innerHTML = filterBar('crafts', ['soldPerDay', 'profit', 'margin', 'saleRate', 'price', 'deProfit'], CRAFT_DEFAULTS);
   putTable('crafts', head, rows || emptyRow(13), bodyOnly);
-  $('crafts-count').textContent = filterOn('crafts') ? `${list.length} of ${before} match` : '';
+  $('crafts-count').textContent = filterOn('crafts') ? `${list.length} of ${before} match` : `${before} shown`;
   $('crafts-note').textContent = `${list.length} recipes${list.length > CRAFT_SHOW ? ` (showing the best ${CRAFT_SHOW})` : ''} · ${c.status}`;
 }
 
@@ -674,14 +683,15 @@ document.addEventListener('input', e => {
   if (!t || !DATA) return;
   const v = e.target.value.trim();
   if (v === '' || isNaN(Number(v))) delete filters[t][e.target.dataset.fk]; else filters[t][e.target.dataset.fk] = Number(v);
-  try { localStorage.setItem(FILTER_KEY, JSON.stringify(filters)); } catch (er) { /* storage blocked */ }
+  saveFilters();
   redrawTable(t, true);
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-fclear]');
   if (!b || !DATA) return;
   const t = b.dataset.fclear; filters[t] = {};
-  try { localStorage.setItem(FILTER_KEY, JSON.stringify(filters)); } catch (er) { /* storage blocked */ }
+  if (t === 'crafts') document.querySelectorAll('[data-ftable="crafts"]').forEach(x => { x.value = ''; });
+  saveFilters();
   redrawTable(t, false);
 });
 // Cart edits
@@ -944,6 +954,12 @@ document.addEventListener('click', e => {
 if (MARKET) setTimeout(() => { renderShuffles(); renderFarming(); }, 0);
 loadMarket();
 
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-freset]'); if (!r || !DATA) return;
+  const t = r.dataset.freset; filters[t] = Object.assign({}, CRAFT_DEFAULTS); saveFilters();
+  document.querySelectorAll(`[data-ftable="${t}"]`).forEach(x => { x.value = filters[t][x.dataset.fk] ?? ''; });
+  redrawTable(t, false);
+});
 function showSaved() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED_KEY) || 'null');
