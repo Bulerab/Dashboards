@@ -1121,7 +1121,7 @@ const RAID_MOUNTS = [
   { raid: 'Siege of Orgrimmar', exp: 'Mists', boss: 'Garrosh Hellscream', mount: 'Kor\'kron Juggernaut', mode: 'Mythic', note: 'Mythic only' },
   { raid: 'Blackrock Foundry', exp: 'Warlords', boss: 'Blackhand', mount: 'Ironhoof Destroyer', mode: 'Mythic', note: 'Mythic only' },
   { raid: 'Hellfire Citadel', exp: 'Warlords', boss: 'Archimonde', mount: 'Felsteel Annihilator', mode: 'Mythic', note: 'Mythic only' },
-  { raid: 'The Nighthold', exp: 'Legion', boss: 'Gul\'dan', mount: 'Fiendish Hellfire Core', mode: 'Mythic', note: 'Mythic only' },
+  { raid: 'The Nighthold', exp: 'Legion', boss: 'Gul\'dan', mount: 'Hellfire Infernal', mode: 'Mythic', note: 'Mythic only' },
   { raid: 'Tomb of Sargeras', exp: 'Legion', boss: 'Mistress Sassz\'ine', mount: 'Abyss Worm' },
   { raid: 'Antorus, the Burning Throne', exp: 'Legion', boss: 'Argus the Unmaker', mount: 'Shackled Ur\'zul', mode: 'Mythic', note: 'Mythic only' },
   { raid: 'Battle of Dazar\'alor', exp: 'BfA', boss: 'Lady Jaina Proudmoore', mount: 'Glacial Tidestorm', mode: 'Mythic', note: 'Mythic only' },
