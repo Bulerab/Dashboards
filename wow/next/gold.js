@@ -6,7 +6,7 @@ const SAVED_KEY = 'wowSaved_gold';
 const HOME_CITY = 'Orgrimmar';   // first waypoint stop
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id) || document.createElement('div');   // sections a view doesn't have get a stand-in
 let DATA = null;
 let CRAFTS = null;   // other professions (?page=crafts), loaded after the gold data
 let makerFilter = 'profit';
@@ -37,10 +37,10 @@ function glance(d) {
   const learn = d.recipes.filter(r => !r.known && r.type !== 'Reagent' && r.profit != null && r.profit >= d.threshold);
   const hot = d.hot[0];
   $('glance').innerHTML = `
-    <div class="stat-box gold"><h3>Gold makers now</h3><p>${makers.length}</p><div class="small">known recipes at ${g(d.threshold)}+ profit</div></div>
+    <a class="stat-box gold" href="#scribe"><h3>Gold makers now</h3><p>${makers.length}</p><div class="small">known recipes at ${g(d.threshold)}+ profit</div></a>
     <div class="stat-box gold wide"><h3>Best craft right now</h3><p>${best ? itemLink(best.id, best.name) + ' · ' + g(best.profit) : 'No prices yet'}</p></div>
     <div class="stat-box"><h3>Hottest seller (24h)</h3><p>${hot ? esc(hot.name) : 'Collecting'}</p><div class="small">${hot ? int(hot.sold) + ' sold (est.)' : 'needs a day of snapshots'}</div></div>
-    <div class="stat-box"><h3>Worth learning</h3><p>${learn.length}</p><div class="small">unlearned recipes at ${g(d.threshold)}+</div></div>`;
+    <a class="stat-box" href="#scribe" data-gfjump="learn"><h3>Worth learning</h3><p>${learn.length}</p><div class="small">unlearned recipes at ${g(d.threshold)}+</div></a>`;
 }
 
 function hotTable(d, bodyOnly) {
@@ -457,6 +457,7 @@ function renderCalc() {
   if (plan.missing) notes.push(`${plan.missing} item(s) have no price right now, so the cost is missing them.`);
   if (goblin && plan.vendorRows.length) notes.push('Goblin prices apply at vendors with a reputation (city and profession suppliers).');
   $('calc-out').innerHTML = sum + ahTable + vendorTable + wayHtml + stepsHtml + (notes.length ? `<p class="calc-note">${notes.join(' ')}</p>` : '');
+  tickify();
 }
 
 function setupCalc(d) {
@@ -552,7 +553,7 @@ async function loadCrafts() {
     if (!CRAFTS) { try { CRAFTS = JSON.parse(localStorage.getItem('wowSaved_crafts') || 'null'); } catch (er) { /* none */ } }
     if (!CRAFTS) { $('crafts').innerHTML = '<p class="empty">Other professions could not be loaded: ' + esc(e.message) + '</p>'; return; }
   }
-  if (DATA) { calcIndex = buildIndex(DATA); craftsTable(false); renderCalc(); }
+  if (DATA) { calcIndex = buildIndex(DATA); craftsTable(false); renderCalc(); planCard(DATA); }
 }
 
 /* ------------------------------------------------------------------ render & load */
@@ -562,7 +563,7 @@ function render(d, live, when) {
   $('src').textContent = live ? 'Live' : 'Saved copy';
   $('when').textContent = `Prices from ${d.generated} · page loaded ${when}`;
   if (d.character) $('sub').textContent = `${d.character}'s Inscription glyphs and marks, priced from the Auction House every 2 hours`;
-  glance(d); setupCalc(d); hotTable(d); makersTable(d); learnTable(d); inksTable(d); pigmentsTable(d); crafterCards(d);
+  glance(d); setupCalc(d); hotStrip(d); scribeCards(d); planCard(d); inksTable(d); pigmentsTable(d); crafterCards(d);
   if (CRAFTS) craftsTable(false);
 }
 
@@ -679,7 +680,7 @@ $('calc-card').addEventListener('click', e => {
   if (rm) { cart = cart.filter(x => x.key !== rm.dataset.remove); saveCart(); renderCalc(); return; }
   const clr = e.target.closest('[data-cart-clear]');
   if (clr) {   // two clicks so a stray tap doesn't wipe the list
-    if (clr.dataset.armed) { cart = []; saveCart(); renderCalc(); toast('Shopping list cleared'); }
+    if (clr.dataset.armed) { cart = []; bought = {}; saveBought(); saveCart(); renderCalc(); toast('Shopping list cleared'); }
     else { clr.dataset.armed = '1'; clr.textContent = 'Click again to clear'; setTimeout(() => { if (clr.isConnected) { delete clr.dataset.armed; clr.textContent = 'Clear list'; } }, 3000); }
     return;
   }
@@ -696,7 +697,7 @@ function fallbackCopy(text, done) {
   try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed; select the name and copy it by hand', true); }
   t.remove();
 }
-$('maker-filters').addEventListener('click', e => {
+document.getElementById('maker-filters') && $('maker-filters').addEventListener('click', e => {
   const b = e.target.closest('[data-f]');
   if (!b || !DATA) return;
   makerFilter = b.dataset.f;
@@ -706,6 +707,150 @@ $('maker-filters').addEventListener('click', e => {
 $('gcrafters').addEventListener('click', e => {
   const b = e.target.closest('.tier-toggle');
   if (b) b.closest('.prof').classList.toggle('open');
+});
+
+
+/* ================================================================== Midnight additions
+ * Item icons (Wowhead tooltip feed, cached in this browser), Glyphs & marks cards, Hot right now strip,
+ * Today's craft plan, and tick-off checkboxes on the shopping list. */
+let ICONS = {}; try { ICONS = JSON.parse(localStorage.getItem('wowItemIcons') || '{}'); } catch (e) { ICONS = {}; }
+const iconQ = [], iconQd = new Set(); let iconBusy = 0, iconT = 0;
+function itemIcon(id) {
+  if (!id) return '<span class="gi"></span>';
+  const n = ICONS[id];
+  if (n == null && !iconQd.has(id)) { iconQd.add(id); iconQ.push(id); iconPump(); }
+  return n ? `<img class="gi" src="https://wow.zamimg.com/images/wow/icons/large/${esc(n)}.jpg" alt="" loading="lazy">` : '<span class="gi"></span>';
+}
+function iconPump() {
+  while (iconBusy < 6 && iconQ.length) {
+    const id = iconQ.shift(); iconBusy++;
+    fetch('https://nether.wowhead.com/tooltip/item/' + id + '?dataEnv=1&locale=0').then(r => r.json()).then(j => { if (j.icon) ICONS[id] = j.icon; })
+      .catch(() => {}).finally(() => { iconBusy--; clearTimeout(iconT);
+        iconT = setTimeout(() => { try { localStorage.setItem('wowItemIcons', JSON.stringify(ICONS)); } catch (e) { /* full */ }
+          paintIcons(); }, 300); iconPump(); });
+  }
+}
+function paintIcons() {   // swap empty icon spots for loaded icons without redrawing everything
+  document.querySelectorAll('span.gi[data-iid]').forEach(sp => { const n = ICONS[sp.dataset.iid];
+    if (n) sp.outerHTML = `<img class="gi" src="https://wow.zamimg.com/images/wow/icons/large/${esc(n)}.jpg" alt="" loading="lazy">`; });
+}
+const icoFor = id => itemIcon(id).replace('<span class="gi">', `<span class="gi" data-iid="${id}">`);
+
+/* ---------- Glyphs & marks as cards */
+let gcFilter = 'profit', gcType = '', gcSort = 'profit', gcSearch = '', gcShow = 48;
+function scribeCards(d) {
+  let list = d.recipes.filter(r => r.type !== 'Reagent');
+  if (gcFilter === 'learn') list = list.filter(r => !r.known && r.profit != null && r.profit > 0);
+  else {
+    list = list.filter(r => r.known);
+    if (gcFilter === 'profit') list = list.filter(r => r.profit != null && r.profit > 0);
+    if (gcFilter === 'sells') list = list.filter(r => r.profit != null && r.profit > 0 && (r.soldPerDay || 0) >= SELLS_WELL);
+  }
+  if (gcType) list = list.filter(r => r.type === gcType);
+  if (gcSearch) list = list.filter(r => r.name.toLowerCase().includes(gcSearch));
+  const perDay = r => (r.profit || 0) * Math.min(r.soldPerDay || 0, 20);
+  const key = { profit: r => r.profit ?? -1e12, day: perDay, sold: r => r.soldPerDay ?? -1, margin: r => r.margin ?? -1e12 }[gcSort];
+  list.sort(gcSort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => key(b) - key(a));
+  const shown = list.slice(0, gcShow);
+  $('scribe').innerHTML = shown.length ? shown.map(r => {
+    const hit = r.profit != null && r.profit >= d.threshold;
+    return `<div class="gc ${profitCls(r.profit)}${hit ? ' hit' : ''}">
+      <div class="gc-top">${icoFor(r.id)}<div class="gc-n">${itemLink(r.id, r.name)}<div class="gc-tags">${typeTag(r.type)}${r.known ? '' : '<span class="tag">Not learned</span>'}<span class="dim">${esc(r.exp || '')}</span>${r.unpriced ? `<span class="warn-ic" title="${r.unpriced} reagent(s) have no AH price and count as free">&#9888;</span>` : ''}</div></div></div>
+      <div class="gc-profit"><span>Profit each</span><b class="${profitCls(r.profit)}">${r.profit == null ? '—' : g(r.profit)}</b><small>${r.margin == null ? '' : pct(r.margin) + ' margin'}</small></div>
+      <div class="gc-stats"><span>Sold/day<b>${r.soldPerDay == null ? '—' : num1(r.soldPerDay)}</b></span><span>Sale rate<b>${r.saleRate == null ? '—' : pct1(r.saleRate)}</b></span><span>AH price<b>${r.price == null ? '—' : g(r.price)}</b></span><span>Cost<b>${g(r.cost) || '—'}</b></span><span>Listed<b>${int(r.listed) || '0'}</b></span></div>
+      ${r.known ? `<div class="gc-add"><input type="number" class="add-qty" min="1" max="10000" value="${planQty(r)}" aria-label="How many"><button type="button" class="copy add-btn" data-add="r:${r.rid}">Add to list</button></div>` : '<div class="gc-add dim">Learn the recipe to craft it</div>'}
+    </div>`; }).join('') : '<p class="empty">Nothing matches.</p>';
+  $('scribe-more').innerHTML = list.length > gcShow ? `<button type="button" class="mc-more" data-gcmore>Show ${Math.min(48, list.length - gcShow)} more of ${list.length - gcShow}</button>` : `<p class="hint" style="margin:8px 2px 0">${list.length} recipe${list.length === 1 ? '' : 's'} &middot; profit is after the ${Math.round(d.ahCut * 100)}% AH cut &middot; sold/day and sale rate are TSM region data</p>`;
+}
+function hotStrip(d) {
+  $('hot-note').textContent = d.hotNote || '';
+  if (!d.hot.length) { $('hotstrip').innerHTML = '<p class="empty">No sales estimates yet: they show up after a day of Auction House snapshots.</p>'; return; }
+  const byItem = {}; d.recipes.forEach(r => { if (r.id) byItem[r.id] = r; });
+  $('hotstrip').innerHTML = d.hot.slice(0, 8).map((h, i) => { const r = byItem[h.id] || {};
+    return `<div class="hs-card"><span class="hs-rank">${i + 1}</span>${icoFor(h.id)}<div class="hs-b"><div class="hs-name">${itemLink(h.id, h.name)}</div>
+      <div class="hs-meta"><span><b>${int(h.sold)}</b> sold 24h</span><span>avg <b>${g(h.avg)}</b></span>${r.profit != null ? `<span class="${profitCls(r.profit)}">${g(r.profit)} each</span>` : ''}</div></div>
+      ${h.known && r.rid ? `<button type="button" class="copy add-btn" data-add="r:${r.rid}" data-qty="${planQty(r)}">+${planQty(r)}</button>` : '<span class="tag">Not learned</span>'}</div>`; }).join('');
+}
+
+/* ---------- Today's craft plan: known recipes that make gold and sell, with a sensible amount of each */
+const planQty = r => { const sd = r.soldPerDay || 0; return Math.max(1, Math.min(20, Math.round(sd / 10) || 1)); };
+let planOff = new Set();
+function planList(d) {
+  const ins = d.recipes.filter(r => r.known && r.type !== 'Reagent' && r.profit != null && r.profit > 0 && (r.soldPerDay || 0) >= 1)
+    .map(r => ({ key: 'r:' + r.rid, r, prof: 'Inscription', qty: planQty(r), each: r.profit }));
+  const oth = (CRAFTS ? CRAFTS.crafts : []).filter(x => bestProfit(x) != null && bestProfit(x) >= d.threshold && ((x.soldPerDay || 0) >= 0.5 || (x.deProfit || 0) > 0))
+    .map(x => ({ key: 'c:' + x.rid, r: x, prof: x.prof + ' · ' + x.who, qty: 1, each: bestProfit(x), de: x.deProfit != null && x.deProfit === bestProfit(x) }));
+  const score = p => p.each * p.qty * Math.min(1, (p.r.saleRate || 0.3) * 2);
+  return ins.concat(oth).sort((a, b) => score(b) - score(a)).slice(0, 12);
+}
+function planCard(d) {
+  const list = planList(d);
+  if (!list.length) { $('plan').innerHTML = '<p class="empty">Nothing worth crafting at today\'s prices.</p>'; return; }
+  const total = list.filter(p => !planOff.has(p.key)).reduce((s, p) => s + p.each * p.qty, 0);
+  $('plan').innerHTML = `<div class="pl-list">${list.map(p => `<label class="pl-row${planOff.has(p.key) ? ' off' : ''}">
+      <input type="checkbox" data-plan="${esc(p.key)}"${planOff.has(p.key) ? '' : ' checked'}>${icoFor(p.r.id)}
+      <span class="pl-n">${itemLink(p.r.id, p.r.name)}<small>${esc(p.prof)}${p.de ? ' · disenchant it' : ''}</small></span>
+      <span class="pl-s"><small>Sold/day</small>${p.r.soldPerDay == null ? '—' : num1(p.r.soldPerDay)}</span>
+      <span class="pl-s"><small>Each</small><b class="pos">${g(p.each)}</b></span>
+      <span class="pl-q">× <input type="number" class="pl-qty" data-planqty="${esc(p.key)}" min="1" max="200" value="${p.qty}"></span>
+      <span class="pl-s pl-t"><small>If all sell</small><b class="pos">${g(p.each * p.qty)}</b></span></label>`).join('')}</div>
+    <div class="pl-foot"><span>Ticked: <b class="pos">${g(total)}</b> profit if everything sells</span>
+      <button type="button" class="copy" data-planadd>Add ticked to shopping list</button><button type="button" class="copy" data-planreplace>Replace shopping list with this plan</button></div>`;
+}
+function planPicked() {
+  return [...document.querySelectorAll('[data-plan]')].filter(x => x.checked).map(x => ({ key: x.dataset.plan, qty: clampQty((document.querySelector(`[data-planqty="${CSS.escape(x.dataset.plan)}"]`) || {}).value) }));
+}
+document.addEventListener('change', e => {
+  if (e.target.dataset && e.target.dataset.plan) { e.target.checked ? planOff.delete(e.target.dataset.plan) : planOff.add(e.target.dataset.plan); e.target.closest('.pl-row').classList.toggle('off', !e.target.checked); }
+});
+document.addEventListener('click', e => {
+  if (!DATA) return;
+  if (e.target.closest('[data-planadd]') || e.target.closest('[data-planreplace]')) {
+    const picks = planPicked(); if (!picks.length) { toast('Tick something first', true); return; }
+    if (e.target.closest('[data-planreplace]')) { cart = []; bought = {}; saveBought(); }
+    picks.forEach(p => { const c = cart.find(x => x.key === p.key); if (c) c.qty += p.qty; else cart.push({ key: p.key, qty: p.qty }); });
+    saveCart(); renderCalc(); toast(`${picks.length} item${picks.length === 1 ? '' : 's'} on the shopping list`);
+    document.getElementById('calc-card').scrollIntoView({ behavior: 'smooth' });
+  }
+  const gf = e.target.closest('[data-gf]'), gt = e.target.closest('[data-gt]');
+  if (gf) { gcFilter = gf.dataset.gf; gcShow = 48; document.querySelectorAll('[data-gf]').forEach(x => x.classList.toggle('on', x === gf)); scribeCards(DATA); }
+  if (gt) { gcType = gt.dataset.gt; gcShow = 48; document.querySelectorAll('[data-gt]').forEach(x => x.classList.toggle('on', x === gt)); scribeCards(DATA); }
+  if (e.target.closest('[data-gcmore]')) { gcShow += 48; scribeCards(DATA); }
+  const gj = e.target.closest('[data-gfjump]');
+  if (gj) { gcFilter = gj.dataset.gfjump; document.querySelectorAll('[data-gf]').forEach(x => x.classList.toggle('on', x.dataset.gf === gcFilter)); scribeCards(DATA); }
+  const hb = e.target.closest('.hs-card [data-add]');
+  if (hb && hb.dataset.qty) { e.stopImmediatePropagation(); addToCart(hb.dataset.add, hb.dataset.qty); }
+}, true);
+document.addEventListener('input', e => {
+  if (e.target.id === 'gc-search') { gcSearch = e.target.value.trim().toLowerCase(); gcShow = 48; scribeCards(DATA); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'gc-sort') { gcSort = e.target.value; scribeCards(DATA); } });
+
+/* ---------- tick-off checkboxes on the shopping list (saved in this browser; reset when the list is cleared or replaced) */
+let bought = {}; try { bought = JSON.parse(localStorage.getItem('wowGoldBought') || '{}'); } catch (e) { bought = {}; }
+const saveBought = () => { try { localStorage.setItem('wowGoldBought', JSON.stringify(bought)); } catch (e) { /* blocked */ } };
+function tickify() {
+  const out = document.getElementById('calc-out'); if (!out) return;
+  out.querySelectorAll('.calc-block').forEach(block => {
+    const rows = [...block.querySelectorAll('tbody tr, ol.steps li')];
+    if (!rows.length || block.querySelector('pre')) return;
+    const h = block.querySelector('h3'), title = h ? h.firstChild.textContent.trim() : '';
+    let done = 0;
+    rows.forEach(row => {
+      const k = title + '|' + row.textContent.replace(/Copy|\s+/g, ' ').trim().slice(0, 80);
+      const on = !!bought[k]; if (on) done++;
+      row.classList.toggle('got', on);
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'got-cb'; cb.checked = on; cb.dataset.got = k;
+      const cell = row.tagName === 'LI' ? row : row.cells[0];
+      cell.insertBefore(cb, cell.firstChild);
+    });
+    if (h) { const c = document.createElement('span'); c.className = 'got-count'; c.textContent = `${done} of ${rows.length} done`; h.insertBefore(c, h.children[0] || null); }
+  });
+}
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.got; if (!k) return;
+  if (e.target.checked) bought[k] = 1; else delete bought[k];
+  saveBought(); renderCalc();
 });
 
 function showSaved() {

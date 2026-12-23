@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="base.css?v=1">
-<link rel="stylesheet" href="midnight.css?v=7">
+<link rel="stylesheet" href="midnight.css?v=8">
 <link rel="stylesheet" href="gold.css?v=1">
 </head>
 <body data-page="gold">
@@ -17,41 +17,51 @@
   <header id="hdr" data-nolock="1"></header>
   <p class="sub" id="sub">Inscription glyphs and marks, priced from the Auction House every 2 hours</p>
 
+  <section data-view="plan">
   <div class="stats-grid" id="glance"></div>
+  <div class="card" id="plan-card">
+    <div class="card-head"><h2>Today's craft plan</h2><span class="hint" id="plan-note">Known recipes that make gold and actually sell, with a sensible amount for each.</span></div>
+    <div id="plan"></div>
+  </div>
 
   <div class="card" id="calc-card">
-    <div class="card-head"><h2>Shopping list</h2><span class="hint">Use Add on Hottest sellers or Gold makers, or pick one here. Adding the same item again adds to its count; everything is bought together.</span></div>
-    <div class="calc-form">
-      <label>Add <select id="calc-item"></select></label>
-      <label>How many <input type="number" id="calc-qty" min="1" max="10000" value="10"></label>
-      <button type="button" class="copy add-btn" id="calc-add">Add to list</button>
-      <label class="calc-check"><input type="checkbox" id="calc-goblin"> Goblin vendor prices</label>
-      <button type="button" class="copy" id="kona-export" title="Profitable crafts, their materials and vendor spots, for Kona's Addon: /kona craft, then Import">Copy for Kona's Addon</button>
-    </div>
+    <div class="card-head"><h2>Shopping list</h2>
+      <div class="calc-form">
+        <label>Add <select id="calc-item"></select></label>
+        <label>How many <input type="number" id="calc-qty" min="1" max="10000" value="10"></label>
+        <button type="button" class="copy add-btn" id="calc-add">Add</button>
+        <label class="calc-check"><input type="checkbox" id="calc-goblin"> Goblin prices</label>
+        <button type="button" class="copy" id="kona-export" title="Profitable crafts, their materials and vendor spots, for Kona's Addon: /kona craft, then Import">Copy for Kona's Addon</button>
+      </div></div>
     <div id="cart"></div>
     <div id="calc-out"></div>
   </div>
+  </section>
 
+  <section data-view="scribe">
   <div class="card">
-    <div class="card-head"><h2>Hottest sellers</h2><span class="hint" id="hot-note"></span></div>
-    <div class="table-wrap" id="hot"></div>
+    <div class="card-head"><h2>Hot right now</h2><span class="hint" id="hot-note"></span></div>
+    <div class="hot-strip" id="hotstrip"></div>
   </div>
-
   <div class="card">
-    <div class="card-head">
-      <div class="head-left"><h2>Gold makers</h2>
-        <div class="filters" id="maker-filters">
-          <button type="button" class="chip on" data-f="profit">Making gold</button>
-          <button type="button" class="chip" data-f="sells" title="Profitable and selling at least 3 a day across the region (TSM)">Sells well</button>
-          <button type="button" class="chip" data-f="all">All known</button>
-          <button type="button" class="chip" data-f="Glyph">Glyphs</button>
-          <button type="button" class="chip" data-f="Mark">Marks</button>
-        </div></div>
-      <span class="hint" id="maker-note"></span>
-    </div>
-    <div class="table-wrap" id="makers"></div>
+    <div class="card-head"><h2>Glyphs &amp; marks</h2>
+      <div class="gc-tools">
+        <div class="filters" id="gc-filters">
+          <button type="button" class="chip on" data-gf="profit">Making gold</button>
+          <button type="button" class="chip" data-gf="sells" title="Profitable and selling at least 3 a day across the region (TSM)">Sells well</button>
+          <button type="button" class="chip" data-gf="known">All known</button>
+          <button type="button" class="chip" data-gf="learn" title="Recipes the scribe doesn't know yet that would make gold">Worth learning</button>
+        </div>
+        <div class="filters" id="gc-types"><button type="button" class="chip on" data-gt="">Both</button><button type="button" class="chip" data-gt="Glyph">Glyphs</button><button type="button" class="chip" data-gt="Mark">Marks</button></div>
+        <select id="gc-sort"><option value="profit">Best profit</option><option value="day">Profit per day (profit × sold/day)</option><option value="sold">Sells most</option><option value="margin">Best margin</option><option value="name">Name</option></select>
+        <input type="search" id="gc-search" placeholder="Search" autocomplete="off">
+      </div></div>
+    <div class="gc-grid" id="scribe"></div>
+    <div id="scribe-more"></div>
   </div>
+  </section>
 
+  <section data-view="crafts">
   <div class="card">
     <div class="card-head">
       <div class="head-left"><h2>Other professions</h2>
@@ -69,27 +79,26 @@
     <div class="filters" id="craft-profs" style="margin-bottom:10px"></div>
     <div class="table-wrap" id="crafts"><p class="empty">Loading…</p></div>
   </div>
+  </section>
 
+  <section data-view="mats">
   <div class="card">
-    <div class="card-head"><h2>Worth learning</h2><span class="hint">Recipes the scribe doesn't know yet that would make gold at today's prices</span></div>
-    <div class="table-wrap" id="learn"></div>
-  </div>
-
-  <div class="card">
-    <div class="card-head"><h2>Inks: craft, buy or trade</h2><span class="hint" id="inks-note">Cheapest of the Auction House, crafting from the cheapest pigment, and the ink trader (Umbral Ink). Recipe costs above use the cheapest.</span></div>
+    <div class="card-head"><h2>Inks: craft, buy or trade</h2><span class="hint" id="inks-note">Cheapest of the Auction House, crafting from the cheapest pigment, and the ink trader (Umbral Ink). Recipe costs use the cheapest.</span></div>
     <div class="table-wrap" id="inks"></div>
   </div>
-
   <div class="card">
-    <div class="card-head"><h2>Pigments: mill or buy</h2><span class="hint">Mill cost is the 5 herbs minus what the other pigments from the same mill sell for, per pigment, using the average yields on the gold sheet's Milling tab. 0g means the spares pay for the herbs.</span></div>
+    <div class="card-head"><h2>Pigments: mill or buy</h2><span class="hint">Mill cost is the 5 herbs minus what the other pigments from the same mill sell for, per pigment (average yields from the gold sheet's Milling tab). 0g means the spares pay for the herbs.</span></div>
     <div class="table-wrap" id="pigments"></div>
   </div>
+  </section>
 
+  <section data-view="crafters">
   <div class="section-title"><h2>Crafters</h2><span class="hint">Professions by character, newest expansion first. Edit the list on the gold sheet's Settings tab.</span></div>
   <div class="gcrafters" id="gcrafters"></div>
+  </section>
 </div>
 <div id="toast"></div>
-<script src="shell.js?v=2"></script>
-<script src="gold.js?v=1"></script>
+<script src="shell.js?v=3"></script>
+<script src="gold.js?v=2"></script>
 </body>
 </html>

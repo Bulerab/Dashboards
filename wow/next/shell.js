@@ -7,12 +7,12 @@
     { id: 'loot', label: 'Loot & Vault', href: 'index.html#loot' },
     { id: 'mplus', label: 'Mythic+', kids: [{ id: 'mplus', label: 'My runs', href: 'index.html#mplus' }, { id: 'teams', label: 'Teams', href: 'teams.html' }] },
     { id: 'friends', label: 'Friends', kids: [{ id: 'guests', label: 'Guests', href: 'guests.html' }, { id: 'blake', label: 'Blake', href: 'blake.html' }] },
-    { id: 'gold', label: 'Gold', href: 'gold.html' }
+    { id: 'gold', label: 'Gold', kids: [{ id: 'gold-plan', label: 'Plan & shopping', href: 'gold.html#plan' }, { id: 'gold-scribe', label: 'Glyphs & marks', href: 'gold.html#scribe' }, { id: 'gold-crafts', label: 'Other professions', href: 'gold.html#crafts' }, { id: 'gold-mats', label: 'Inks & pigments', href: 'gold.html#mats' }, { id: 'gold-crafters', label: 'Crafters', href: 'gold.html#crafters' }] }
   ];
   const body = document.body, page = body.dataset.shell || body.dataset.page;
-  const VIEWS = ['week', 'chars', 'loot', 'mplus'];
-  const curView = () => { const h = location.hash.replace('#', ''); return VIEWS.includes(h) ? h : 'week'; };
-  const active = () => page === 'personal' ? curView() : page;
+  const VIEWS = [...new Set([...document.querySelectorAll('section[data-view]')].flatMap(el => el.dataset.view.split(' ')))];
+  const curView = () => { const h = location.hash.replace('#', ''); return VIEWS.includes(h) ? h : VIEWS[0]; };
+  const active = () => page === 'personal' ? curView() : VIEWS.length ? page + '-' + curView() : page;
   const MOON = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d98a"/><stop offset="1" stop-color="#b48cff"/></linearGradient></defs><path d="M26 5a15 15 0 1 0 9 26A13 13 0 0 1 26 5z" fill="url(#mg)"/><circle cx="31" cy="10" r="1.4" fill="#f6d98a"/><circle cx="35" cy="17" r=".9" fill="#d9c8ff"/></svg>';
 
   const hdr = document.getElementById('hdr');
@@ -35,7 +35,7 @@
     sub.style.display = group && group.kids ? '' : 'none';
   }
   function paintViews() {
-    if (page !== 'personal') return;
+    if (!VIEWS.length) return;
     const v = curView();
     document.querySelectorAll('section[data-view]').forEach(el => { el.hidden = !el.dataset.view.split(' ').includes(v); });
     body.dataset.mnview = v;
