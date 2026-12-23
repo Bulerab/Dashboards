@@ -279,6 +279,9 @@ const killOf = (name, boss) => { const c = ((STATE && STATE.characters) || []).f
 const diffBadges = k => k ? ['LFR', 'NORMAL', 'HEROIC', 'MYTHIC'].filter(d => k.diffs.includes(d)).map(d => `<span class="dbadge" style="color:${DIFF[d][1]};border-color:${DIFF[d][1]}">${DIFF[d][0]}</span>`).join('') : '';
 const killBox = (name, boss) => { const k = killOf(name, boss);
   return `<span class="kbox${k ? ' on' : ''}" data-tip="${esc(name)} ${k ? 'killed ' + esc(boss) + ' this week (' + esc(k.diffs.map(d => d.charAt(0) + d.slice(1).toLowerCase()).join(', ')) + ')' : 'has not killed ' + esc(boss) + ' this week'}">${k ? '&#10003;' : ''}</span>`; };
+/* Same check as killBox, written out: "Killed" with the difficulty badges, or "Not killed" */
+const killTag = (name, boss) => { const k = killOf(name, boss);
+  return k ? `<span class="ktag on" data-tip="${esc(name)} killed ${esc(boss)} this week">&#10003; Killed ${diffBadges(k)}</span>` : '<span class="ktag">Not killed</span>'; };
 const DIFF = { LFR: ['LFR', '#9d9d9d'], NORMAL: ['N', '#1eff00'], HEROIC: ['H', '#a335ee'], MYTHIC: ['M', '#ff8000'] };
 function killsBlock(c) {
   if (!c.vault) return '';
@@ -939,19 +942,17 @@ function render(state, live, when) {
     });
     return Object.values(m).sort((a, b) => PLAN_CHARS.indexOf(a.c) - PLAN_CHARS.indexOf(b.c));
   };
-  let totalRolls = 0;
   const body = INSTANCE_ORDER.map(inst => {
     const rows = bonus.filter(b => b.instance === inst);
     if (!rows.length) return '';
-    return `<tr class="group"><td colspan="5">${esc(inst)}</td></tr>` + rows.map(b => {
-      totalRolls += parseInt(b.rolls, 10) || 0;
+    return `<tr class="group"><td colspan="4">${esc(inst)}</td></tr>` + rows.map(b => {
       const list = needsFor(b.boss);
-      const who = list.length ? `<div class="need-grid">${list.map(n => `<span style="display:inline-flex;align-items:center;gap:6px">${killBox(n.c, b.boss)}${colored(n.c)}</span><span class="slot">${esc(slotName(n.slot))}</span><span>${esc(n.item)}</span><span class="specs-tag">${esc([...n.specs].join(', '))}</span>`).join('')}</div>` : '<span class="empty">-</span>';
+      const who = list.length ? `<div class="need-grid kg">${list.map(n => `${colored(n.c)}<span class="slot">${esc(slotName(n.slot))}</span><span>${esc(n.item)}</span><span class="specs-tag">${esc([...n.specs].join(', '))}</span>${killTag(n.c, b.boss)}`).join('')}</div>` : '<span class="empty">Nobody needs anything here</span>';
       const chosen = !!b.plan, sug = b.suggested || '';
       const opts = `<option value="">${!chosen && sug ? 'Suggested: ' + esc(sug) : ''}</option>` + PLAN_CHARS.map(c => `<option${c === b.plan ? ' selected' : ''}>${esc(c)}</option>`).join('');
-      return `<tr><td>${esc(b.boss)}</td><td class="num">${list.length}</td><td>${who}</td>
+      return `<tr><td>${esc(b.boss)}</td><td>${who}</td>
         <td><select class="plan ${chosen ? 'chosen' : (sug ? 'suggested' : '')}" data-plan="${b.row}"${DIS()}>${opts}</select></td>
-        <td class="cb"><input type="number" min="0" max="20" step="1" style="width:64px" data-rolls="${b.row}" value="${esc(b.rolls)}"${DIS()}></td></tr>`;
+        <td class="cb"><input type="number" min="0" max="20" step="1" style="width:64px" data-rolls="${b.row}" value="${esc(b.rolls)}" placeholder="0" title="How many bonus rolls you plan to spend on this boss this week (saved to the sheet)"${DIS()}></td></tr>`;
     }).join('');
   }).join('');
   // Dungeon drops (no bonus-roll plan here; listed so every BiS source is in one place)
@@ -965,14 +966,13 @@ function render(state, live, when) {
     b[k] = b[k] || { c: n.character, item: n.needed, slot: n.slot, specs: new Set() };
     b[k].specs.add(n.spec);
   });
-  const dungBody = Object.keys(dung).sort().map(place => `<tr class="group"><td colspan="5">${esc(place)} &middot; Mythic+ dungeon</td></tr>` +
+  const dungBody = Object.keys(dung).sort().map(place => `<tr class="group"><td colspan="4">${esc(place)} &middot; Mythic+ dungeon</td></tr>` +
     Object.entries(dung[place]).map(([boss, m]) => {
       const list = Object.values(m).sort((a, b) => PLAN_CHARS.indexOf(a.c) - PLAN_CHARS.indexOf(b.c));
-      return `<tr><td>${esc(boss)}</td><td class="num">${list.length}</td><td><div class="need-grid">${list.map(n => `${colored(n.c)}<span class="slot">${esc(slotName(n.slot))}</span><span>${esc(n.item)}</span><span class="specs-tag">${esc([...n.specs].join(', '))}</span>`).join('')}</div></td><td><span class="hint">Run the dungeon / M+ vault</span></td><td></td></tr>`;
+      return `<tr><td>${esc(boss)}</td><td><div class="need-grid kg">${list.map(n => `${colored(n.c)}<span class="slot">${esc(slotName(n.slot))}</span><span>${esc(n.item)}</span><span class="specs-tag">${esc([...n.specs].join(', '))}</span><span></span>`).join('')}</div></td><td><span class="hint">Run the dungeon / M+ vault</span></td><td></td></tr>`;
     }).join('')).join('');
-  $('bonus').innerHTML = `<thead><tr><th>Source</th><th class="num">Items</th><th>Who needs what</th><th>Plan (who rolls)</th><th class="cb">Rolls this week</th></tr></thead><tbody>` +
-    (body || `<tr><td colspan="5" class="empty">Loads with live data.</td></tr>`) + dungBody +
-    `<tr><td colspan="4"><b>Total rolls planned</b></td><td class="cb"><b>${totalRolls}</b></td></tr></tbody>`;
+  $('bonus').innerHTML = `<thead><tr><th>Source</th><th>Who needs what</th><th>Plan (who rolls)</th><th class="cb" title="How many bonus rolls you plan to spend on this boss this week">Bonus rolls to use</th></tr></thead><tbody>` +
+    (body || `<tr><td colspan="4" class="empty">Loads with live data.</td></tr>`) + dungBody + `</tbody>`;
 
   // Per-character view: each toon's BiS from raids and dungeons, grouped by instance and boss, with who is set to roll there
   const bossInst = {};
