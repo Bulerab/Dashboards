@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="base.css?v=1">
+<link rel="stylesheet" href="midnight.css?v=1">
+<title>Midnight – Kona's WoW dashboard</title>
+</head>
+<body data-page="personal">
+<div class="container">
+  <header id="hdr"></header>
+
+  <section data-view="week">
+    <div id="week-hero"></div>
+    <div class="stats-grid" id="glance"></div>
+  </section>
+
+  <section data-view="chars">
+    <div class="section-title"><h2>Player vs Environment</h2><span class="acct" id="pve-acct"></span></div>
+    <div class="chars" id="pve"></div>
+    <div class="section-title"><h2>Player vs Player</h2><span class="acct" id="pvp-acct"></span></div>
+    <div class="chars pvp-grid" id="pvp"></div>
+  </section>
+
+  <section data-view="week">
+  <div class="card" id="todo-card">
+    <div class="card-head"><h2>To-Do</h2><div class="filters" id="todo-filters"></div></div>
+    <div id="todo"></div>
+    <form class="addform" id="addform" autocomplete="off">
+      <input type="text" id="new-task" placeholder="New task" maxlength="300">
+      <select id="new-pri"><option>High</option><option selected>Medium</option><option>Low</option></select>
+      <select id="new-who"></select>
+      <select id="new-cat"></select>
+      <select id="new-rep"><option selected>None</option><option>Daily</option><option>Weekly</option></select>
+      <button class="btn" type="submit" id="new-add">Add</button>
+    </form>
+  </div>
+  </section>
+
+  <section data-view="loot">
+  <div class="card">
+    <div class="card-head">
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><h2>Bonus Rolls &amp; Vaults</h2>
+        <div class="filters" id="bonus-tabs"><button type="button" class="chip" data-bview="boss">By source</button><button type="button" class="chip" data-bview="char">By character</button><button type="button" class="chip" data-bview="vault">By vault</button></div></div>
+      <div class="legend" id="bonus-legend">
+        <span><span class="sw" style="border:1px dashed #6a6290;background:#1d1a2e"></span>Suggested by the sheet</span>
+        <span><span class="sw" style="border:1px solid #9d7bff;background:#2d2154"></span>Your pick</span>
+      </div>
+    </div>
+    <div class="table-wrap" id="bonus-boss"><table id="bonus"></table></div>
+    <div class="bychar" id="bonus-char"></div>
+    <div class="bychar" id="bonus-vault"></div>
+  </div>
+  </section>
+
+  <section data-view="mplus">
+  <div class="card">
+    <div class="card-head"><h2>Mythic+ by dungeon</h2><span class="hint">Best run per dungeon this season, highest score first</span></div>
+    <div class="mplus" id="mplus"></div>
+  </div>
+  </section>
+</div>
+<div id="tip"></div>
+<div id="toast"></div>
+<script src="shell.js?v=1"></script>
+<script src="wow.js?v=1"></script>
+</body>
+</html>

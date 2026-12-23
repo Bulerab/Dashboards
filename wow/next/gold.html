@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midnight – Gold Making</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="base.css?v=1">
+<link rel="stylesheet" href="midnight.css?v=1">
+<link rel="stylesheet" href="gold.css?v=1">
+</head>
+<body data-page="gold">
+<div class="container">
+  <header id="hdr" data-nolock="1"></header>
+  <p class="sub" id="sub">Inscription glyphs and marks, priced from the Auction House every 2 hours</p>
+
+  <div class="stats-grid" id="glance"></div>
+
+  <div class="card" id="calc-card">
+    <div class="card-head"><h2>Shopping list</h2><span class="hint">Use Add on Hottest sellers or Gold makers, or pick one here. Adding the same item again adds to its count; everything is bought together.</span></div>
+    <div class="calc-form">
+      <label>Add <select id="calc-item"></select></label>
+      <label>How many <input type="number" id="calc-qty" min="1" max="10000" value="10"></label>
+      <button type="button" class="copy add-btn" id="calc-add">Add to list</button>
+      <label class="calc-check"><input type="checkbox" id="calc-goblin"> Goblin vendor prices</label>
+      <button type="button" class="copy" id="kona-export" title="Profitable crafts, their materials and vendor spots, for Kona's Addon: /kona craft, then Import">Copy for Kona's Addon</button>
+    </div>
+    <div id="cart"></div>
+    <div id="calc-out"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Hottest sellers</h2><span class="hint" id="hot-note"></span></div>
+    <div class="table-wrap" id="hot"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="head-left"><h2>Gold makers</h2>
+        <div class="filters" id="maker-filters">
+          <button type="button" class="chip on" data-f="profit">Making gold</button>
+          <button type="button" class="chip" data-f="sells" title="Profitable and selling at least 3 a day across the region (TSM)">Sells well</button>
+          <button type="button" class="chip" data-f="all">All known</button>
+          <button type="button" class="chip" data-f="Glyph">Glyphs</button>
+          <button type="button" class="chip" data-f="Mark">Marks</button>
+        </div></div>
+      <span class="hint" id="maker-note"></span>
+    </div>
+    <div class="table-wrap" id="makers"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="head-left"><h2>Other professions</h2>
+        <div class="filters" id="craft-cats">
+          <button type="button" class="chip on" data-ccat="money">Making gold</button>
+          <button type="button" class="chip" data-ccat="regular" title="Profitable and selling at least once every two days across the region (TSM)">Sells regularly</button>
+          <button type="button" class="chip" data-ccat="shuffle" title="Craft it and disenchant it for a profit">Disenchant shuffles</button>
+          <button type="button" class="chip" data-ccat="Mount">Mounts</button>
+          <button type="button" class="chip" data-ccat="Transmog">Transmog</button>
+          <button type="button" class="chip" data-ccat="Pet">Pets</button>
+          <button type="button" class="chip" data-ccat="all">Everything</button>
+        </div></div>
+      <span class="hint" id="crafts-note">Loading Blacksmithing, Engineering, Leatherworking and Tailoring…</span>
+    </div>
+    <div class="filters" id="craft-profs" style="margin-bottom:10px"></div>
+    <div class="table-wrap" id="crafts"><p class="empty">Loading…</p></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Worth learning</h2><span class="hint">Recipes the scribe doesn't know yet that would make gold at today's prices</span></div>
+    <div class="table-wrap" id="learn"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Inks: craft, buy or trade</h2><span class="hint" id="inks-note">Cheapest of the Auction House, crafting from the cheapest pigment, and the ink trader (Umbral Ink). Recipe costs above use the cheapest.</span></div>
+    <div class="table-wrap" id="inks"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Pigments: mill or buy</h2><span class="hint">Mill cost is the 5 herbs minus what the other pigments from the same mill sell for, per pigment, using the average yields on the gold sheet's Milling tab. 0g means the spares pay for the herbs.</span></div>
+    <div class="table-wrap" id="pigments"></div>
+  </div>
+
+  <div class="section-title"><h2>Crafters</h2><span class="hint">Professions by character, newest expansion first. Edit the list on the gold sheet's Settings tab.</span></div>
+  <div class="gcrafters" id="gcrafters"></div>
+</div>
+<div id="toast"></div>
+<script src="shell.js?v=1"></script>
+<script src="gold.js?v=1"></script>
+</body>
+</html>
