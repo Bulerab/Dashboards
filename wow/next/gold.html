@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="base.css?v=1">
-<link rel="stylesheet" href="midnight.css?v=9">
+<link rel="stylesheet" href="midnight.css?v=10">
 <link rel="stylesheet" href="gold.css?v=1">
 </head>
 <body data-page="gold">
@@ -61,6 +61,21 @@
   </div>
   </section>
 
+  <section data-view="shuffles">
+  <div class="card">
+    <div class="card-head"><h2>Shuffles &amp; conversions</h2><span class="hint" id="shuf-note">Buy the inputs, convert, sell what comes out. Average yields from the Gold Goblin Club sheet; edit them on the gold sheet's Shuffles tab.</span></div>
+    <div class="filters" id="shuf-groups" style="margin-bottom:12px"></div>
+    <div id="shuffles"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
+  <section data-view="farming">
+  <div class="card">
+    <div class="card-head"><h2>Farming</h2><span class="hint" id="farm-note">Approximate gold per hour = what you gather per hour × today's price (after the AH cut). The per-hour numbers are starting guesses: time a run and put your own on the gold sheet's Farming tab.</span></div>
+    <div class="farm-grid" id="farming"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
   <section data-view="crafts">
   <div class="card">
     <div class="card-head">
@@ -98,7 +113,7 @@
   </section>
 </div>
 <div id="toast"></div>
-<script src="shell.js?v=3"></script>
-<script src="gold.js?v=4"></script>
+<script src="shell.js?v=4"></script>
+<script src="gold.js?v=5"></script>
 </body>
 </html>

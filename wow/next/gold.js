@@ -868,6 +868,80 @@ document.addEventListener('change', e => {
   saveBought(); renderCalc();
 });
 
+/* ================================================================== Shuffles & farming (?page=market, Market section of Gold.gs) */
+let MARKET = null; try { MARKET = (JSON.parse(localStorage.getItem('wowSaved_market') || 'null') || {}).d || null; } catch (e) { MARKET = null; }
+let shufGroup = 'all', shufAll = new Set();
+const mPrice = m => (m ? (m.p != null ? m.p : m.mv) : null);
+function shuffleCalc(s, cut) {
+  let cost = 0, value = 0, missIn = [], missOut = [];
+  s.ins.forEach(i => { const p = mPrice(i.m); if (p == null) missIn.push(i.n); else cost += p * i.q; });
+  s.outs.forEach(o => { const p = mPrice(o.m); if (p == null) missOut.push(o.n); else value += p * o.q * (1 - cut); });
+  const profit = value - cost;
+  const verdict = missOut.length === s.outs.length ? 'none' : !cost ? 'none' : profit > cost * 0.03 ? 'go' : profit > -cost * 0.03 ? 'even' : 'skip';
+  return { cost, value, profit, verdict, missIn, missOut };
+}
+const rk = r => (r ? `<span class="rk rk${r}">R${r}</span>` : '');
+function renderShuffles() {
+  const M = MARKET; if (!M) return;
+  const cut = M.ahCut || 0.05, groups = [...new Set(M.shuffles.map(s => s.group))];
+  $('shuf-groups').innerHTML = ['all'].concat(groups).map(gp => `<button type="button" class="chip${gp === shufGroup ? ' on' : ''}" data-sgroup="${esc(gp)}">${gp === 'all' ? 'Best of each' : esc(gp)}</button>`).join('');
+  $('shuf-note').innerHTML = `Prices ${esc(M.generated || '')} &middot; outputs sold after the ${Math.round(cut * 100)}% AH cut &middot; average yields from the Gold Goblin Club sheet (edit them on the gold sheet's Shuffles tab)`;
+  const all = M.shuffles.map(s => Object.assign({ s }, shuffleCalc(s, cut)));
+  const VERD = { go: ['Worth it', 'go'], even: ['Break even', 'even'], skip: ['Skip', 'skip'], none: ['Needs prices', 'none'] };
+  const row = x => { const s = x.s, v = VERD[x.verdict];
+    return `<div class="sf ${v[1]}"><div class="sf-h"><b>${esc(s.name)}</b><span class="sf-v ${v[1]}">${v[0]}</span></div>
+      <div class="sf-io"><div><small>Buy</small>${s.ins.map(i => `<span class="sf-it">${icoFor(i.id)}<span>${num1(i.q)} × ${esc(i.n)} ${rk(i.rank)}</span><em>${mPrice(i.m) == null ? 'no price' : g(mPrice(i.m))}</em></span>`).join('')}</div>
+        <div class="sf-arrow">&rarr;</div>
+        <div><small>Get (average)</small>${s.outs.map(o => `<span class="sf-it">${icoFor(o.id)}<span>${num1(o.q)} × ${esc(o.n)} ${rk(o.rank)}</span><em>${mPrice(o.m) == null ? 'no price' : g(mPrice(o.m))}</em></span>`).join('')}</div></div>
+      <div class="sf-sum"><span>Cost <b>${g(x.cost)}</b></span><span>Sells for <b>${g(x.value)}</b></span><span>Profit per craft <b class="${profitCls(x.profit)}">${g(x.profit)}</b></span><span>Per 100 crafts <b class="${profitCls(x.profit)}">${g(x.profit * 100)}</b></span></div>
+      ${x.missIn.length ? `<div class="sf-note">No AH price for ${esc(x.missIn.join(', '))}, counted as free.</div>` : ''}${s.note ? `<div class="sf-note">${esc(s.note)}</div>` : ''}</div>`; };
+  const ord = (a, b) => (b.verdict !== 'none') - (a.verdict !== 'none') || b.profit - a.profit;
+  let html = '';
+  (shufGroup === 'all' ? groups : [shufGroup]).forEach(gp => {
+    const list = all.filter(x => x.s.group === gp).sort(ord);
+    const shown = shufGroup === 'all' && !shufAll.has(gp) ? list.slice(0, 2) : list;
+    const best = list[0];
+    html += `<div class="sf-group"><div class="sf-gh"><h3>${esc(gp)}</h3><span class="hint">${list.filter(x => x.verdict === 'go').length} of ${list.length} worth it right now${best && best.verdict !== 'none' ? ` &middot; best: ${esc(best.s.name)} <b class="${profitCls(best.profit)}">${g(best.profit)}</b> per craft` : ''}</span>
+      ${shufGroup === 'all' && list.length > 2 ? `<button type="button" class="copy" data-sall="${esc(gp)}">${shufAll.has(gp) ? 'Show top 2' : 'Show all ' + list.length}</button>` : ''}</div>
+      <div class="sf-grid">${shown.map(row).join('')}</div></div>`;
+  });
+  $('shuffles').innerHTML = html;
+}
+function renderFarming() {
+  const M = MARKET; if (!M) return;
+  const cut = M.ahCut || 0.05, cats = [...new Set(M.farming.map(f => f.cat))];
+  const rows = M.farming.map(f => { const p = mPrice(f.m), trend = f.m && f.m.mv && f.m.h ? f.m.mv / f.m.h - 1 : null;
+    return Object.assign({}, f, { price: p, gph: p == null ? null : p * f.perHour * (1 - cut), trend, sd: f.m ? f.m.sd : null }); });
+  const tot = c => rows.filter(r => r.cat === c).reduce((s, r) => s + (r.gph || 0), 0);
+  $('farming').innerHTML = cats.sort((a, b) => tot(b) - tot(a)).map((c, i) => {
+    const list = rows.filter(r => r.cat === c).sort((a, b) => (b.gph || 0) - (a.gph || 0));
+    return `<div class="fm${i === 0 ? ' top' : ''}"><div class="fm-h"><h3>${esc(c)}</h3><div class="fm-gph"><small>about</small><b>${g(Math.round(tot(c)))}</b><small>per hour</small></div></div>
+      <div class="fm-rows"><div class="fm-r fm-head"><span>Item</span><span>Price</span><span title="TSM market value vs its 30-day average">Trend</span><span title="Sold per day across the region (TSM)">Sold/day</span><span title="Your estimate: edit on the gold sheet's Farming tab">Per hour</span><span>Gold/hr</span></div>
+      ${list.map(r => `<div class="fm-r"><span class="fm-n">${icoFor(r.id)}${esc(r.n)}</span><span>${r.price == null ? '—' : g(r.price)}</span>
+        <span class="tr ${r.trend == null ? '' : r.trend > 0.03 ? 'up' : r.trend < -0.03 ? 'down' : 'flat'}">${r.trend == null ? '—' : (r.trend > 0.03 ? '&#9650; ' : r.trend < -0.03 ? '&#9660; ' : '&#9654; ') + Math.abs(Math.round(r.trend * 100)) + '%'}</span>
+        <span>${r.sd == null ? '—' : int(Math.round(r.sd))}</span><span>${int(r.perHour)}</span><span><b>${r.gph == null ? '—' : g(Math.round(r.gph))}</b></span></div>`).join('')}</div></div>`;
+  }).join('');
+}
+async function loadMarket() {
+  try {
+    const res = await fetch(WEBAPP_URL + '?page=market', { cache: 'no-store' });
+    const d = JSON.parse(await res.text());
+    if (!d.shuffles) throw new Error('no market data yet');
+    MARKET = d; try { localStorage.setItem('wowSaved_market', JSON.stringify({ d })); } catch (e) { /* full */ }
+  } catch (e) {
+    console.warn('Market data failed to load:', e);
+    if (!MARKET) { $('shuffles').innerHTML = $('farming').innerHTML = '<p class="empty">Shuffles and farming are not loaded yet: ' + esc(e.message) + '</p>'; return; }
+  }
+  renderShuffles(); renderFarming();
+}
+document.addEventListener('click', e => {
+  const sg = e.target.closest('[data-sgroup]'), sa = e.target.closest('[data-sall]');
+  if (sg) { shufGroup = sg.dataset.sgroup; renderShuffles(); }
+  if (sa) { const k = sa.dataset.sall; shufAll.has(k) ? shufAll.delete(k) : shufAll.add(k); renderShuffles(); }
+});
+if (MARKET) setTimeout(() => { renderShuffles(); renderFarming(); }, 0);
+loadMarket();
+
 function showSaved() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED_KEY) || 'null');
