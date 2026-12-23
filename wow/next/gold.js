@@ -419,22 +419,24 @@ function renderCalc() {
   const scribe = d.character || 'Scribe';
   const miller = (d.crafters || []).some(c => c.name === MILL_TOON) ? MILL_TOON : scribe;
   const who = {};   // toon -> { section -> [html] }
+const shortPig = n => String(n).replace(/ Pigment$/, '');
+  const line = (verb, name, qty, right) => `<span class="st-n" title="${esc(verb + ' ' + name)}"><span class="st-v">${verb}</span> ${esc(name)}</span><span class="st-q">${qty}</span><span class="st-r">${right || ''}</span>`;
   const put = (toon, sec, html) => { ((who[toon] = who[toon] || {})[sec] = who[toon][sec] || []).push(html); };
   Object.values(plan.mills).forEach(m => {
     const used = m.out.filter(x => x.used), sold = m.out.filter(x => x.sell);
-    put(miller, 'Milling', `<b>Mill ${int(m.mills * 5)} ${esc(m.herb)}</b> <span class="dim">(${int(m.mills)} mills)</span>
-      <div class="st-sub">Makes about ${m.out.map(x => `${int(x.got)} ${esc(x.name)}`).join(', ')}</div>
-      ${used.length ? `<div class="st-sub">Keep for inks: ${used.map(x => `<b>${int(x.used)} ${esc(x.name)}</b>`).join(', ')}</div>` : ''}
-      ${sold.length ? `<div class="st-sub">Sell the spares: ${sold.map(x => `${int(x.sell)} ${esc(x.name)} <span class="pos">~${g(x.value)}</span>`).join(', ')}</div>` : ''}`);
+    put(miller, 'Milling', line('Mill', m.herb, '× ' + int(m.mills * 5), `<span class="dim">${int(m.mills)} mills</span>`)
+      + `<div class="st-sub"><span>Makes</span>${m.out.map(x => `${int(x.got)} ${esc(shortPig(x.name))}`).join(' · ')}</div>`
+      + (used.length ? `<div class="st-sub"><span>Keep</span>${used.map(x => `<b>${int(x.used)} ${esc(shortPig(x.name))}</b>`).join(' · ')}</div>` : '')
+      + (sold.length ? `<div class="st-sub"><span>Sell</span>${sold.map(x => `${int(x.sell)} ${esc(shortPig(x.name))} <span class="pos">~${g(x.value)}</span>`).join(' · ')}</div>` : ''));
   });
-  if (Object.keys(plan.mills).length && miller !== scribe) put(miller, 'Milling', `<b>Send the pigments to ${esc(scribe)}</b> <span class="dim">(warband bank or mail)</span>`);
-  Object.keys(plan.trades).forEach(id => { const t = ix.trade[id]; put(scribe, 'Inks', `<b>Trade ${int(plan.trades[id] * t.umbral)} Umbral Ink</b> to the ink trader for <b>${int(plan.trades[id])} ${esc(t.name)}</b>`); });
+  if (Object.keys(plan.mills).length && miller !== scribe) put(miller, 'Milling', line('Send', 'pigments to ' + scribe, '', '<span class="dim">bank / mail</span>'));
+  Object.keys(plan.trades).forEach(id => { const t = ix.trade[id]; put(scribe, 'Inks', line('Trade for', t.name, '× ' + int(plan.trades[id]), `<span class="dim">${int(plan.trades[id] * t.umbral)} Umbral Ink</span>`)); });
   Object.keys(plan.crafts).forEach(id => { const rr = ix.craftOf[id]; const who2 = rr && rr.who ? rr.who : scribe;
-    put(who2, rr && rr.prof && rr.prof !== 'Inscription' ? 'Materials' : 'Inks', `<b>Craft ${int(plan.crafts[id])} × ${esc(rr ? rr.name : ix.names[id])}</b>${rr && rr.yield > 1 ? ` <span class="dim">(makes ${int(plan.crafts[id] * rr.yield)})</span>` : ''}`); });
+    put(who2, rr && rr.prof && rr.prof !== 'Inscription' ? 'Materials' : 'Inks', line('Craft', rr ? rr.name : ix.names[id], '× ' + int(plan.crafts[id]), rr && rr.yield > 1 ? `<span class="dim">makes ${int(plan.crafts[id] * rr.yield)}</span>` : '')); });
   plan.finals.forEach(f => { const r = f.recipe || {}, toon = r.who || scribe, prof = r.prof || 'Inscription';
     const sec = prof === 'Inscription' ? (/^Mark/i.test(f.name) ? 'Marks' : /^Glyph/i.test(f.name) ? 'Glyphs' : 'Inscription') : prof;
-    put(toon, sec, `<b>Craft ${int(f.qty)} × ${esc(f.name)}</b>${r.price != null ? ` <span class="dim">then post at about ${g(r.price)} each</span>` : ''}`); });
-  Object.keys(plan.farm).forEach(id => put(scribe, 'From your bags', `Use <b>${int(plan.farm[id])} ${esc(ix.names[id])}</b> you farmed`));
+    put(toon, sec, line('Craft', f.name, '× ' + int(f.qty), r.price != null ? `<span class="dim">post</span> ${g(r.price)}` : '')); });
+  Object.keys(plan.farm).forEach(id => put(scribe, 'From your bags', line('Use', ix.names[id], '× ' + int(plan.farm[id]), '<span class="dim">farmed</span>')));
   const ORDER = ['Milling', 'Materials', 'Inks', 'Glyphs', 'Marks', 'Inscription'];
   const toons = Object.keys(who).sort((x, y) => (x === miller ? -1 : y === miller ? 1 : 0) || (x === scribe ? -1 : y === scribe ? 1 : 0) || x.localeCompare(y));
   const stepsHtml = toons.length ? `<div class="st-title">What to do, by character</div><div class="st-wrap">${toons.map((toon, ti) => `<div class="calc-block st-toon">

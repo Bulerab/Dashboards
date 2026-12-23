@@ -335,3 +335,13 @@ ol.steps { list-style: none; padding-left: 0; } ol.steps li { padding: 6px 0; bo
 .fm-n { display: flex; align-items: center; gap: 7px; color: var(--text-strong); font-weight: 600; } .fm-n .gi { width: 24px; height: 24px; border-radius: 6px; }
 .tr.up { color: var(--ok); } .tr.down { color: var(--bad); } .tr.flat { color: var(--muted-2); }
 @media (max-width: 600px) { .sf-grid, .farm-grid { grid-template-columns: 1fr; } .sf-sum { grid-template-columns: 1fr 1fr; } }
+/* steps: one line per task, no wrapping */
+.st-wrap { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.st-toon ol.steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; column-gap: 10px; align-items: center; white-space: nowrap; padding: 7px 0; }
+.st-toon ol.steps li .got-cb { margin: 0; }
+.st-n { overflow: hidden; text-overflow: ellipsis; color: var(--text-strong); font-weight: 700; }
+.st-v { color: var(--muted-2); font-weight: 500; }
+.st-q { font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; text-align: right; }
+.st-r { color: var(--text); font-size: 12.5px; text-align: right; min-width: 92px; font-variant-numeric: tabular-nums; }
+.st-toon ol.steps li .st-sub { grid-column: 2 / -1; margin: 4px 0 0; display: flex; gap: 8px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.st-sub > span:first-child { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .08em; font-weight: 800; min-width: 34px; padding-top: 1px; }
