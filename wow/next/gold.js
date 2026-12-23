@@ -1161,27 +1161,30 @@ function renderFarmLock() {
   if (!FARMLOCK) { el.innerHTML = '<p class="empty">Loading your level 90s…</p>'; return; }
   const T = farmTicks(), toons = FARMLOCK.toons.slice().sort((a, b) => a.name.localeCompare(b.name)), cols = lockColumns();
   const missing = RAID_MOUNTS.filter(m => !new Set((FARMLOCK.mounts || []).map(normM)).has(normM(m.mount))).length;
-  const head = cols.map(c => {
-    const want = c.mounts.filter(m => lockShowAll || !m.have);
-    return `<th><div class="lk-raid">${esc(c.raid)}</div><div class="lk-sub">${c.gold ? '<span class="lk-tag">gold</span>' : ''}${want.map(m => `<span class="lk-m${m.have ? ' have' : ''}" title="${esc(m.boss + (m.note ? ' · ' + m.note : '') + (m.have ? ' · already learned' : '') + (m.unknown ? ' · name not found in Blizzard\'s mount list, check it' : ''))}">${esc(m.mount)}${m.note ? ' <small>' + esc(m.note) + '</small>' : ''}${m.unknown ? ' ?' : ''}</span>`).join('')}</div></th>`;
+  // Raids down the side, characters across the top (12 narrow columns fit without sideways scrolling)
+  const done = toons.map(() => 0);
+  const body = cols.map(c => {
+    const want = c.mounts.filter(m => lockShowAll || !m.have), need = c.mounts.filter(m => !m.have);
+    const targets = need.length ? need : [{ boss: c.raid === 'Firelands' ? 'Ragnaros' : '', mode: '' }];
+    let n = 0;
+    const cells = toons.map((t, ti) => {
+      const locks = t.locks[c.raid];
+      // Done = every missing mount's boss killed on the right difficulty; with no mounts missing (gold runs) = last boss down
+      const got = targets.filter(m => m.boss ? killedIn(locks, m.boss, m.mode) : (locks || []).some(l => l.total && l.killed.length >= l.total)).length;
+      const key = c.raid + '|' + t.name, auto = got === targets.length, on = auto || !!T.ticks[key];
+      const kills = locks ? locks.reduce((s, l) => Math.max(s, l.killed.length), 0) : 0;
+      if (on) { n++; done[ti]++; }
+      const tip = t.name + ': ' + (auto ? 'done (' + (locks || []).map(l => l.mode).join(', ') + ')' : kills ? kills + ' boss' + (kills === 1 ? '' : 'es') + ' killed, ' + got + '/' + targets.length + ' needed' : on ? 'ticked by hand' : 'not run');
+      return `<td><label class="lk-c${on ? ' on' : ''}${!on && kills ? ' part' : ''}" title="${esc(tip)}"><input type="checkbox" data-farmtick="${esc(key)}"${on ? ' checked' : ''}${auto ? ' disabled' : ''}>${!on && kills ? `<small>${got}/${targets.length}</small>` : ''}</label></td>`;
+    }).join('');
+    return `<tr><th class="lk-row"><div class="lk-raid">${esc(c.raid)} ${c.gold ? '<span class="lk-tag">gold</span>' : ''}<span class="lk-n">${n}/${toons.length}</span></div>
+      <div class="lk-sub">${want.map(m => `<span class="lk-m${m.have ? ' have' : ''}" title="${esc(m.boss + (m.note ? ' · ' + m.note : '') + (m.have ? ' · already learned' : '') + (m.unknown ? ' · name not found in Blizzard\'s mount list' : ''))}">${esc(m.mount)} <small>${esc(m.boss)}${m.note ? ' · ' + esc(m.note) : ''}</small>${m.unknown ? ' ?' : ''}</span>`).join('')}</div></th>${cells}</tr>`;
   }).join('');
-  const done = cols.map(() => 0);
-  const body = toons.map(t => `<tr><th class="lk-toon"><b>${esc(t.name)}</b><small>${esc(t.cls)}</small></th>${cols.map((c, ci) => {
-    const locks = t.locks[c.raid], want = c.mounts.filter(m => !m.have);
-    // Done = every missing mount's boss killed on the right difficulty; with no mounts missing (gold runs) = last boss down
-    const targets = want.length ? want : [{ boss: c.raid === 'Firelands' ? 'Ragnaros' : '', mode: '' }];
-    const got = targets.filter(m => m.boss ? killedIn(locks, m.boss, m.mode) : (locks || []).some(l => l.total && l.killed.length >= l.total)).length;
-    const key = c.raid + '|' + t.name, auto = got === targets.length, on = auto || !!T.ticks[key];
-    if (on) done[ci]++;
-    const kills = locks ? locks.reduce((n, l) => Math.max(n, l.killed.length), 0) : 0;
-    const sub = auto ? (locks && locks[0] && locks[0].mode ? esc(locks.map(l => l.mode).join(', ')) : 'done') : kills ? `${kills} boss${kills === 1 ? '' : 'es'}, ${got}/${targets.length} needed` : '';
-    return `<td><label class="lk-c${on ? ' on' : ''}${!on && kills ? ' part' : ''}"><input type="checkbox" data-farmtick="${esc(key)}"${on ? ' checked' : ''}${auto ? ' disabled' : ''}><small>${sub}</small></label></td>`;
-  }).join('')}</tr>`).join('');
   el.innerHTML = `<div class="fl-head"><span class="fl-count"><b>${missing}</b> raid mount${missing === 1 ? '' : 's'} still to learn</span>
       <label class="lk-all"><input type="checkbox" id="lock-all"${lockShowAll ? ' checked' : ''}> Show raids for mounts I already have</label>
       <span class="hint">Ticks itself once Blizzard shows the kill on the right difficulty (after you log out); tick by hand if it hasn't caught up. Everything unticks at the Tuesday reset. Hover a mount for its boss.</span></div>
-    <div class="lk-wrap"><table class="lk"><thead><tr><th class="lk-toon">Character</th>${head}</tr></thead><tbody>${body}</tbody>
-      <tfoot><tr><th class="lk-toon">Done</th>${cols.map((c, i) => `<td>${done[i]} / ${toons.length}</td>`).join('')}</tr></tfoot></table></div>
+    <div class="lk-wrap"><table class="lk"><thead><tr><th class="lk-row">Raid &amp; missing mounts</th>${toons.map(t => `<th class="lk-t" title="${esc(t.cls)}"><span>${esc(t.name)}</span></th>`).join('')}</tr></thead><tbody>${body}</tbody>
+      <tfoot><tr><th class="lk-row">Raids done</th>${done.map(d => `<td>${d}</td>`).join('')}</tr></tfoot></table></div>
     <p class="hint" style="margin-top:8px">Updated ${esc(FARMLOCK.generated)}. Level ${90}+ characters from the hub and the gold sheet's crafter list.</p>`;
 }
 async function loadFarmLock() {
