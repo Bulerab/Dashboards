@@ -924,6 +924,10 @@ let shufGroup = 'all', shufAll = new Set();
 const CPH_DEFAULT = { Prospecting: 400, Crushing: 600, Prisms: 150, Transmutations: 150, 'Recycling (Engineering)': 400, 'Shatter (Enchanting)': 600 };
 let CPH = {}; try { CPH = JSON.parse(localStorage.getItem('wowShufCph') || '{}'); } catch (e) { CPH = {}; }
 const cph = grp => CPH[grp] != null ? CPH[grp] : (CPH_DEFAULT[grp] || 300);
+/* Midnight transmutes (Bouquet of Herbs, Box of Rocks, School of Gems, motes) share one 18-hour cooldown with 2 charges:
+ * about 1.33 crafts a day across ALL of them per alchemist, so they're counted per day, not per hour. */
+const COOLDOWN = { Transmutations: 24 / 18 };
+const perRun = grp => COOLDOWN[grp] || cph(grp);   // crafts you can actually do in one sitting
 const mPrice = m => (m ? (m.p != null ? m.p : m.mv) : null);
 function shuffleCalc(s, cut) {
   let cost = 0, value = 0, missIn = [], missOut = [];
@@ -946,13 +950,14 @@ function renderShuffles() {
       <div class="sf-io"><div><small>Buy</small>${s.ins.map(i => `<span class="sf-it">${icoFor(i.id)}<span>${num1(i.q)} × ${esc(i.n)} ${rk(i.rank)}</span><em>${mPrice(i.m) == null ? 'no price' : g(mPrice(i.m))}</em></span>`).join('')}</div>
         <div class="sf-arrow">&rarr;</div>
         <div><small>Get (average)</small>${s.outs.map(o => `<span class="sf-it">${icoFor(o.id)}<span>${num1(o.q)} × ${esc(o.n)} ${rk(o.rank)}</span><em>${mPrice(o.m) == null ? 'no price' : g(mPrice(o.m))}</em></span>`).join('')}</div></div>
-      <div class="sf-sum"><span>Cost <b>${g(x.cost)}</b></span><span>Sells for <b>${g(x.value)}</b></span><span>Profit per craft <b class="${profitCls(x.profit)}">${g(x.profit)}</b></span><span>Per hour <small>(${int(cph(s.group))} crafts)</small><b class="${profitCls(x.profit)}">${g(Math.round(x.profit * cph(s.group)))}</b></span></div>
+      <div class="sf-sum"><span>Cost <b>${g(x.cost)}</b></span><span>Sells for <b>${g(x.value)}</b></span><span>Profit per craft <b class="${profitCls(x.profit)}">${g(x.profit)}</b></span>${COOLDOWN[s.group] ? `<span title="Shared 18-hour cooldown, 2 charges: one transmute of any kind about every 18 hours">Per day <small>(cooldown)</small><b class="${profitCls(x.profit)}">${g(Math.round(x.profit * COOLDOWN[s.group]))}</b></span>`
+        : `<span>Per hour <small>(${int(cph(s.group))} crafts)</small><b class="${profitCls(x.profit)}">${g(Math.round(x.profit * cph(s.group)))}</b></span>`}</div>
       ${x.missIn.length ? `<div class="sf-note">No AH price for ${esc(x.missIn.join(', '))}, counted as free.</div>` : ''}${s.note ? `<div class="sf-note">${esc(s.note)}</div>` : ''}</div>`; };
   const ord = (a, b) => (b.verdict !== 'none') - (a.verdict !== 'none') || b.profit - a.profit;
   if (shufGroup === 'all') {   // Summary: only what makes gold, by profession and who can do it
     const PROF = { Prospecting: 'Jewelcrafting', Crushing: 'Jewelcrafting', Prisms: 'Jewelcrafting', Transmutations: 'Alchemy', 'Recycling (Engineering)': 'Engineering', 'Shatter (Enchanting)': 'Enchanting' };
     const toonsWith = p => ((DATA && DATA.crafters) || []).filter(c => c.professions.some(x => x.name === p)).map(c => c.name);
-    const go = all.filter(x => x.verdict === 'go').sort((a, b) => b.profit * cph(b.s.group) - a.profit * cph(a.s.group));
+    const go = all.filter(x => x.verdict === 'go').sort((a, b) => b.profit * perRun(b.s.group) - a.profit * perRun(a.s.group));
     const profs = [...new Set(go.map(x => PROF[x.s.group] || x.s.group))];
     $('shuffles').innerHTML = profs.length ? profs.map(p => `<div class="sf-group"><div class="sf-gh"><h3>${esc(p)}</h3><span class="hint">${toonsWith(p).length ? esc(toonsWith(p).join(', ')) : 'no crafter listed'}</span></div>
       <div class="sf-grid">${go.filter(x => (PROF[x.s.group] || x.s.group) === p).map(row).join('')}</div></div>`).join('')
@@ -965,7 +970,7 @@ function renderShuffles() {
     const shown = shufGroup === 'all' && !shufAll.has(gp) ? list.slice(0, 2) : list;
     const best = list[0];
     html += `<div class="sf-group"><div class="sf-gh"><h3>${esc(gp)}</h3><span class="hint">${list.filter(x => x.verdict === 'go').length} of ${list.length} worth it right now${best && best.verdict !== 'none' ? ` &middot; best: ${esc(best.s.name)} <b class="${profitCls(best.profit)}">${g(best.profit)}</b> per craft` : ''}</span>
-      <label class="cph">Crafts per hour <input type="number" min="1" max="5000" data-cph="${esc(gp)}" value="${cph(gp)}"></label>
+      ${COOLDOWN[gp] ? '<span class="cph">Shared 18-hour cooldown (2 charges): pick the best one each day</span>' : `<label class="cph">Crafts per hour <input type="number" min="1" max="5000" data-cph="${esc(gp)}" value="${cph(gp)}"></label>`}
       ${shufGroup === 'all' && list.length > 2 ? `<button type="button" class="copy" data-sall="${esc(gp)}">${shufAll.has(gp) ? 'Show top 2' : 'Show all ' + list.length}</button>` : ''}</div>
       <div class="sf-grid">${shown.map(row).join('')}</div></div>`;
   });
