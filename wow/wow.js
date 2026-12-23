@@ -920,8 +920,9 @@ function render(state, live, when) {
   const itemGrid = (c, list, extra) => `<div class="irows">${list.map(i => {
     const main = [...i.specs].some(sp => isMainSpec(c, sp));
     const x = extra ? extra(i) : {};
-    const tip = `${i.item}${i.source ? ' &middot; ' + i.source : ''}&lt;br&gt;${[...i.specs].join(', ')}`;
-    return `<div class="irow" data-tip="${esc(x.tip ? tip + '&lt;br&gt;' + x.tip : tip)}">${x.pre || ''}<span class="slot">${esc(slotName(i.slot))}</span><span class="iname ${main ? 'main-item' : ''}">${main ? '&#9733; ' : ''}${esc(x.name || i.item)}</span>${x.chip ? `<span class="ichip">${esc(x.chip)}</span>` : ''}<span class="spl">${specLetters([...i.specs])}</span></div>`;
+    // Tooltip HTML: each part escaped once, joined with real <br> (the attribute itself is escaped once more)
+    const tip = `${esc(i.item)}${i.source ? ' &middot; ' + esc(i.source) : ''}<br>${esc([...i.specs].join(', '))}`;
+    return `<div class="irow" data-tip="${esc(x.tip ? tip + '<br>' + esc(x.tip) : tip)}">${x.pre || ''}<span class="slot">${esc(slotName(i.slot))}</span><span class="iname ${main ? 'main-item' : ''}">${main ? '&#9733; ' : ''}${esc(x.name || i.item)}</span>${x.chip ? `<span class="ichip">${esc(x.chip)}</span>` : ''}<span class="spl">${specLetters([...i.specs])}</span></div>`;
   }).join('')}</div>`;
   const byMain = c => (x, y) => [...y.specs].some(sp => isMainSpec(c, sp)) - [...x.specs].some(sp => isMainSpec(c, sp));
   const charOf = name => chars.find(x => x.name === name) || { name, cls: '' };
