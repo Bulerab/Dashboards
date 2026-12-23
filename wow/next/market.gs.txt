@@ -212,7 +212,7 @@ function farmLockData_(fresh) {
         });
       });
     });
-    out.toons.push({ name: m.p.name || m.t.name, cls: (m.p.character_class && m.p.character_class.name) || '', level: m.p.level, locks: locks });
+    out.toons.push({ name: m.p.name || m.t.name, cls: (m.p.character_class && m.p.character_class.name) || '', faction: (m.p.faction && m.p.faction.type) || '', level: m.p.level, locks: locks });
   });
   // Mounts are account-wide: one character's collection is enough (try a few in case one is private)
   for (var j = 0; j < Math.min(max.length, 3) && !out.mounts.length; j++) {
