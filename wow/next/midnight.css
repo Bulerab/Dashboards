@@ -458,3 +458,4 @@ ol.steps { list-style: none; padding-left: 0; } ol.steps li { padding: 6px 0; bo
 .fb-f { border-right: 0; }
 .fb-f:last-child { border-bottom: 0; }
 .fb-btns { justify-content: flex-start; }
+.lk tr.lk-exp th { text-align: left; padding: 10px 12px 6px; background: linear-gradient(90deg, rgba(242,198,109,.14), rgba(242,198,109,0) 60%); color: var(--gold); font-family: Marcellus, serif; font-size: 15px; font-weight: 400; letter-spacing: .02em; border-top: 1px solid rgba(242,198,109,.3); }

@@ -1142,7 +1142,10 @@ const RAID_MOUNTS = [
   { raid: 'Sanctum of Domination', exp: 'Shadowlands', boss: 'Sylvanas Windrunner', mount: 'Vengeance', mode: 'Mythic', note: 'Mythic only' },
   { raid: 'Sepulcher of the First Ones', exp: 'Shadowlands', boss: 'The Jailer', mount: 'Zereth Overseer', mode: 'Mythic', note: 'Mythic only' }
 ];
-const GOLD_RAIDS = ['Firelands'];   // always shown: full clears for gold
+const GOLD_RAIDS = ['Firelands'];
+const LK_EXP_ORDER = ['Burning Crusade', 'Wrath', 'Cataclysm', 'Mists', 'Warlords', 'Legion', 'BfA', 'Shadowlands'];
+const EXP_NAME = { 'Burning Crusade': 'The Burning Crusade', Wrath: 'Wrath of the Lich King', Cataclysm: 'Cataclysm', Mists: 'Mists of Pandaria', Warlords: 'Warlords of Draenor', Legion: 'Legion', BfA: 'Battle for Azeroth', Shadowlands: 'Shadowlands' };
+const expIdx = e => { const i = LK_EXP_ORDER.indexOf(e); return i < 0 ? 99 : i; };   // always shown: full clears for gold
 let FARMLOCK = null, lockShowAll = false;
 function weekResetMs() {
   const d = new Date(), r = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 15));
@@ -1165,7 +1168,7 @@ function lockColumns() {
     c.mounts.push(Object.assign({ have, unknown: all.size > 0 && !all.has(normM(m.mount)) }, m));
   });
   GOLD_RAIDS.forEach(r => { cols[r] = cols[r] || { raid: r, exp: '', mounts: [], gold: true }; });
-  return Object.values(cols).filter(c => lockShowAll || c.gold || c.mounts.some(m => !m.have));
+  return Object.values(cols).filter(c => lockShowAll || c.gold || c.mounts.some(m => !m.have)).sort((a, b) => expIdx(a.exp) - expIdx(b.exp));
 }
 function renderFarmLock() {
   const el = $('farmlock'); if (!el || el.id !== 'farmlock') return;
@@ -1174,7 +1177,10 @@ function renderFarmLock() {
   const missing = RAID_MOUNTS.filter(m => !new Set((FARMLOCK.mounts || []).map(normM)).has(normM(m.mount))).length;
   // Raids down the side, characters across the top (12 narrow columns fit without sideways scrolling)
   const done = toons.map(() => 0);
+  let lastExp = null;
   const body = cols.map(c => {
+    const sec = c.exp !== lastExp ? `<tr class="lk-exp"><th colspan="${toons.length + 1}">${esc(EXP_NAME[c.exp] || c.exp || 'Other')}</th></tr>` : '';
+    lastExp = c.exp;
     const want = c.mounts.filter(m => lockShowAll || !m.have), need = c.mounts.filter(m => !m.have);
     const targets = need.length ? need : [{ boss: c.raid === 'Firelands' ? 'Ragnaros' : '', mode: '' }];
     let n = 0;
@@ -1188,7 +1194,7 @@ function renderFarmLock() {
       const tip = t.name + ': ' + (auto ? 'done (' + (locks || []).map(l => l.mode).join(', ') + ')' : kills ? kills + ' boss' + (kills === 1 ? '' : 'es') + ' killed, ' + got + '/' + targets.length + ' needed' : on ? 'ticked by hand' : 'not run');
       return `<td><label class="lk-c${on ? ' on' : ''}${!on && kills ? ' part' : ''}" title="${esc(tip)}"><input type="checkbox" data-farmtick="${esc(key)}"${on ? ' checked' : ''}${auto ? ' disabled' : ''}>${!on && kills ? `<small>${got}/${targets.length}</small>` : ''}</label></td>`;
     }).join('');
-    return `<tr><th class="lk-row"><div class="lk-raid">${esc(c.raid)} ${c.gold ? '<span class="lk-tag">gold</span>' : ''}<span class="lk-n">${n}/${toons.length}</span></div>
+    return sec + `<tr><th class="lk-row"><div class="lk-raid">${esc(c.raid)} ${c.gold ? '<span class="lk-tag">gold</span>' : ''}<span class="lk-n">${n}/${toons.length}</span></div>
       <div class="lk-sub">${want.map(m => `<span class="lk-m${m.have ? ' have' : ''}" title="${esc(m.boss + (m.note ? ' · ' + m.note : '') + (m.have ? ' · already learned' : '') + (m.unknown ? ' · name not found in Blizzard\'s mount list' : ''))}">${esc(m.mount)} <small>${esc(m.boss)}${m.note ? ' · ' + esc(m.note) : ''}</small>${m.faction ? ` <i class="fac ${m.faction === 'Horde' ? 'h' : 'a'}">${esc(m.faction)} only</i>` : ''}${m.unknown ? ' ?' : ''}</span>`).join('')}</div></th>${cells}</tr>`;
   }).join('');
   el.innerHTML = `<div class="fl-head"><span class="fl-count"><b>${missing}</b> raid mount${missing === 1 ? '' : 's'} still to learn</span>
