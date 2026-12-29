@@ -910,7 +910,9 @@ function render(state, live, when) {
   const gearNeeds = name => {
     const m = {};
     (state.needs || []).filter(n => n.character === name && n.kind === 'Gear').forEach(n => {
-      const k = n.slot + '|' + n.needed;
+      // One row per item: the same ring or trinket wanted by two specs (or in slot 1 for one and
+      // slot 2 for another) is still one drop
+      const k = n.needed;
       m[k] = m[k] || { item: n.needed, slot: n.slot, source: n.source, si: srcInfo(n.source), specs: new Set() };
       m[k].specs.add(n.spec);
     });
