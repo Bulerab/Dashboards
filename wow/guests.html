@@ -3,31 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#060b08">
 <title>WoW Midnight – Guests</title>
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-<link rel="stylesheet" href="wow.css?v=9">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="wow.css?v=21">
 </head>
 <body data-page="guests">
 <div class="container">
-  <div class="topbar">
-    <div>
-      <h1>&#9876;&#65039; WoW Midnight: Guest Characters</h1>
-      <p class="sub" id="reset"></p>
-      <p class="generated"><span id="src" class="src snap">Snapshot</span><span id="when"></span></p>
+  <header id="hdr"></header>
+  <main id="main" tabindex="-1">
+    <div id="guest-wrap">
+      <div class="section-title"><h2>Guest characters</h2><span class="hint">Friends' characters tracked on the guest sheet. Expand one for logs, kills and bonus roll targets.</span></div>
+      <div class="chars lite-grid" id="guests"><p class="empty">Loading…</p></div>
     </div>
-    <button class="lock" id="lock" type="button">&#128274; View only</button>
-  </div>
-  <nav class="nav"><a href="index.html">Personal</a><a href="guests.html" class="on">Guests</a><a href="teams.html">Mythic+ Teams</a><a href="blake.html">Blake</a><a href="gold.html">Gold</a></nav>
-
-  <div id="guest-wrap" >
-    <div class="section-title"><h2>Guest characters</h2></div>
-    <div class="chars lite-grid" id="guests"></div>
-  </div>
-
+  </main>
 </div>
 <div id="tip"></div>
-<div id="toast"></div>
-<script src="wow.js?v=11"></script>
+<div id="toast" role="status"></div>
+<script src="shell.js?v=21"></script>
+<script src="wow.js?v=21"></script>
 </body>
 </html>

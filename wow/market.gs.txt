@@ -4,7 +4,7 @@
  * Market prices (written here). Both definition tabs are seeded once from the dashboard repo (market-seed.json).
  * marketRefresh() runs every 4 hours (marketInstallTrigger); the page reads ?page=market.
  * ================================================================ */
-var MARKET_SEED_URL = 'https://bulerab.github.io/Dashboards/wow/next/market-seed.json';
+var MARKET_SEED_URL = 'https://bulerab.github.io/Dashboards/wow/market-seed.json';
 
 function marketSeed_(ss) {
   var seed = null;
@@ -46,6 +46,21 @@ function marketTsm_(region, wanted) {
   return out;
 }
 
+/** WoW Token (added 2026-12-31): one row per refresh on the "Token prices" tab, [time in ms, gold], about 90 days kept.
+ *  Blizzard's token index returns { last_updated_timestamp: ms, price: copper }. A failure here never stops the price update. */
+function marketToken_(ss, region, token) {
+  try {
+    var t = goldGetJson_('https://' + region + '.api.blizzard.com/data/wow/token/index?namespace=dynamic-' + region + '&locale=en_US', token);
+    if (!t || !t.price) return;
+    var sh = ss.getSheetByName('Token prices') || ss.insertSheet('Token prices');
+    if (sh.getLastRow() < 1) { sh.getRange(1, 1, 1, 2).setValues([['Time (ms)', 'Gold']]).setFontWeight('bold'); sh.setFrozenRows(1); }
+    var last = sh.getLastRow(), at = Number(t.last_updated_timestamp) || Date.now();
+    if (last > 1 && Number(sh.getRange(last, 1).getValue()) === at) return;   // no change since the last refresh
+    sh.appendRow([at, Math.round(t.price / 10000)]);
+    if (sh.getLastRow() > 600) sh.deleteRows(2, 60);
+  } catch (e) { console.log('Token price skipped: ' + e); }
+}
+
 function marketRefresh() {
   var ss = goldOpenSheet_(), set = goldSettings_(ss);
   marketSeed_(ss);
@@ -54,6 +69,7 @@ function marketRefresh() {
   marketRead_(ss, 'Farming', 6).forEach(function (r) { if (r[3]) wanted[String(r[3])] = 1; });
   marketRead_(ss, 'BOE loot', 11).forEach(function (r) { if (r[4]) wanted[String(r[4])] = 1; });
   var token = goldToken_(set.region), api = 'https://' + set.region + '.api.blizzard.com';
+  marketToken_(ss, set.region, token);
   var prices = goldPrices_(api, 'dynamic-' + set.region, set.realm, token, wanted);
   var tsm = marketTsm_(set.region, wanted);
   var stamp = Utilities.formatDate(new Date(), 'America/Chicago', 'yyyy-MM-dd HH:mm') + ' CT';
@@ -113,6 +129,8 @@ function marketPageData_(fresh) {
   out.goldfarms = marketRead_(ss, 'Gold farms', 6).filter(function (r) { return r[0]; }).map(function (r) {
     return { place: String(r[0]), type: String(r[1]), gold: Number(r[2]) || 0, vendor: Number(r[3]) || 0, minutes: Number(r[4]) || 0, note: String(r[5] || '') };
   });
+  // Last 180 readings (30 days at one every 4 hours) for the gold page's token card
+  out.token = { points: marketRead_(ss, 'Token prices', 2).slice(-180).map(function (r) { return [Number(r[0]), Number(r[1])]; }) };
   goldCachePut_(cache, JSON.stringify(out), 'market_page');
   return out;
 }

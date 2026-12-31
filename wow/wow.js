@@ -41,7 +41,7 @@ const CLASS_ACCENT = { 'demon hunter': 'var(--dh)', 'death knight': 'var(--dk)',
   'warrior': '#c69b6d', 'paladin': '#f48cba', 'hunter': '#aad372', 'rogue': '#fff468', 'priest': '#ffffff', 'shaman': '#0070dd',
   'warlock': '#8788ee', 'monk': '#00ff98', 'evoker': '#33937f' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const accentFor = cls => CLASS_ACCENT[String(cls).toLowerCase()] || '#555';
+const accentFor = cls => CLASS_ACCENT[String(cls).toLowerCase()] || '#3a6a4d';
 // Each page only has some of the sections; a missing one gets a detached stand-in so the shared code can run unchanged
 const $ = id => document.getElementById(id) || document.createElement('div');
 const accountOf = name => Object.keys(ACCOUNTS).find(a => ACCOUNTS[a].includes(name)) || '';
@@ -69,10 +69,11 @@ const fav = (domain, letter) => `<img src="https://www.google.com/s2/favicons?do
 function profileLinks(name, realmSlug, region) {
   const r = String(realmSlug || 'eldrethalas').toLowerCase(), g = String(region || 'us').toLowerCase();
   const n = encodeURIComponent(name), nl = encodeURIComponent(String(name).toLowerCase());
+  // The names (Raider.IO, Logs, Armory) show on the big character cards; small tiles only have room for the icons
   return `<span class="links">
-    <a class="rio" href="https://raider.io/characters/${g}/${r}/${n}" target="_blank" rel="noopener" data-tip="Raider.io profile">${fav('raider.io', 'R')}</a>
-    <a class="wcl" href="https://www.warcraftlogs.com/character/${g}/${r}/${nl}" target="_blank" rel="noopener" data-tip="Warcraft Logs">${fav('warcraftlogs.com', 'W')}</a>
-    <a class="arm" href="https://worldofwarcraft.blizzard.com/en-us/character/${g}/${r}/${nl}" target="_blank" rel="noopener" data-tip="Blizzard Armory">${fav('worldofwarcraft.blizzard.com', 'A')}</a></span>`;
+    <a class="rio" href="https://raider.io/characters/${g}/${r}/${n}" target="_blank" rel="noopener" aria-label="${esc(name)} on Raider.IO" data-tip="Raider.IO profile">${fav('raider.io', 'R')}<em>Raider.IO</em></a>
+    <a class="wcl" href="https://www.warcraftlogs.com/character/${g}/${r}/${nl}" target="_blank" rel="noopener" aria-label="${esc(name)} on Warcraft Logs" data-tip="Warcraft Logs">${fav('warcraftlogs.com', 'W')}<em>Logs</em></a>
+    <a class="arm" href="https://worldofwarcraft.blizzard.com/en-us/character/${g}/${r}/${nl}" target="_blank" rel="noopener" aria-label="${esc(name)} on the Blizzard Armory" data-tip="Blizzard Armory">${fav('worldofwarcraft.blizzard.com', 'A')}<em>Armory</em></a></span>`;
 }
 const pctColor = p => p == null ? '#666' : p >= 100 ? '#e5cc80' : p >= 99 ? '#e268a8' : p >= 95 ? '#ff8000' : p >= 75 ? '#a335ee' : p >= 50 ? '#0070ff' : p >= 25 ? '#1eff00' : '#888';
 const pctHtml = p => p == null ? '<span class="pct" style="color:#666">-</span>' : `<span class="pct" style="color:${pctColor(p)}">${Math.floor(p)}</span>`;
@@ -211,8 +212,8 @@ document.addEventListener('mousemove', e => {
   if (!t) { tip.style.display = 'none'; return; }
   tip.innerHTML = t.getAttribute('data-tip');
   tip.style.display = 'block';
-  tip.style.left = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + 'px';
-  tip.style.top = (e.clientY + 14) + 'px';
+  tip.style.left = Math.max(8, Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = Math.max(8, Math.min(e.clientY + 14, window.innerHeight - tip.offsetHeight - 8)) + 'px';
 });
 
 /* ------------------------------------------------------------------ card pieces */
@@ -279,6 +280,9 @@ const killOf = (name, boss) => { const c = ((STATE && STATE.characters) || []).f
 const diffBadges = k => k ? ['LFR', 'NORMAL', 'HEROIC', 'MYTHIC'].filter(d => k.diffs.includes(d)).map(d => `<span class="dbadge" style="color:${DIFF[d][1]};border-color:${DIFF[d][1]}">${DIFF[d][0]}</span>`).join('') : '';
 const killBox = (name, boss) => { const k = killOf(name, boss);
   return `<span class="kbox${k ? ' on' : ''}" data-tip="${esc(name)} ${k ? 'killed ' + esc(boss) + ' this week (' + esc(k.diffs.map(d => d.charAt(0) + d.slice(1).toLowerCase()).join(', ')) + ')' : 'has not killed ' + esc(boss) + ' this week'}">${k ? '&#10003;' : ''}</span>`; };
+/* Same check as killBox, written out: "Killed" with the difficulty badges, or "Not killed" */
+const killTag = (name, boss) => { const k = killOf(name, boss);
+  return k ? `<span class="ktag on" data-tip="${esc(name)} killed ${esc(boss)} this week">&#10003; Killed ${diffBadges(k)}</span>` : '<span class="ktag">Not killed</span>'; };
 const DIFF = { LFR: ['LFR', '#9d9d9d'], NORMAL: ['N', '#1eff00'], HEROIC: ['H', '#a335ee'], MYTHIC: ['M', '#ff8000'] };
 function killsBlock(c) {
   if (!c.vault) return '';
@@ -378,6 +382,14 @@ function pvpTotals(c) {
   return { conquest, need, crafted, total: gear.length };
 }
 
+/* Every bracket the sheet lists, with Solo Shuffle and Rated BGs always shown even before there is a rating */
+function bracketRow(c) {
+  const list = (c.brackets || []).filter(b => b && b.bracket).map(b => [String(b.bracket), b.rating]);
+  if (!list.some(([n]) => /shuffle/i.test(n))) list.unshift(['Solo Shuffle', '']);
+  if (!list.some(([n]) => /bg|battleground|blitz/i.test(n))) list.push(['Rated BGs', '']);
+  return `<div class="pv-brackets">${list.map(([n, r]) => `<div class="pv-b${r ? ' on' : ''}"><span>${esc(n)}</span><b>${esc(r || '-')}</b></div>`).join('')}</div>`;
+}
+
 function pvpCard(c) {
   const open = isOpen(c);
   const sh = (c.brackets || []).find(b => /shuffle/i.test(b.bracket));
@@ -396,6 +408,7 @@ function pvpCard(c) {
           <div class="spec-tags">${(c.main || []).map(m => `<span class="spec-tag">${esc(m)}</span>`).join('')}</div></div>
         <div class="headline-row"><div class="headline"><div class="lbl">Shuffle</div>${rating}</div>
           <div class="headline"><div class="lbl">ilvl</div><div class="big">${f2(c.ilvl)}</div></div></div></div>
+      ${bracketRow(c)}
       <div class="sec">${bisBlock(c)}</div>
       <div class="minis">
         <div class="mini"><div class="k">Pieces to get</div><div class="v">${t.total ? t.need + ' / ' + t.total : '-'}</div></div>
@@ -409,11 +422,38 @@ function pvpCard(c) {
   </div>`;
 }
 
+/* Raider.io-style colour for a Mythic+ rating */
+const rioColor = v => { const n = parseFloat(String(v || '').replace(/[^\d.]/g, '')) || 0;
+  return n >= 3500 ? '#ff8000' : n >= 3000 ? '#c06bff' : n >= 2400 ? '#5aa2ff' : n >= 1500 ? '#4fe07a' : '#b3aecb'; };
+const specIc = sp => { const n = String(sp).replace(/ PvP$/, ''); return SPEC_ICON[n] ? `<img class="mc-spic" src="${ICON_BASE}${SPEC_ICON[n]}.jpg" alt="" loading="lazy">` : ''; };
+function mcBis(c) {
+  const bars = (c.bis || []).map(parseBis).filter(Boolean);
+  const pad = Math.max(0, BIS_ROWS - bars.length);
+  return `<div class="mc-bis">${bars.map(b => { const pct = b.total ? Math.round(b.have / b.total * 100) : 0, main = isMainSpec(c, b.spec);
+    return `<div class="mc-bisrow${main ? ' main' : ''}" data-tip="<b>${esc(b.spec)}</b><br>${b.have} of ${b.total} BiS items (${pct}%)">${specIc(b.spec)}<span class="sp">${esc(b.spec)}${main ? ' <span class="star">&#9733;</span>' : ''}</span>
+      <div class="meter"><div style="width:${pct}%"></div></div><span class="n">${b.have}<i>/${b.total}</i></span></div>`; }).join('')}${'<div class="mc-bisrow pad" aria-hidden="true"></div>'.repeat(pad)}</div>`;
+}
+function mcVault(c) {
+  if (!c.vault) return '';
+  const order = [['raid', 'Raid'], ['mplus', 'Mythic+'], ['world', 'World']];
+  const total = c.vault.reduce((n, v) => n + (v.thresholds || []).filter(t => v.done >= t).length, 0);
+  return `<div class="mc-vault"><div class="mc-lbl"><span>Great Vault</span><b>${total}<i>/9</i></b></div><div class="mc-vrows">${order.map(([k, l]) => {
+    const v = c.vault.find(x => x.kind === k); if (!v) return '';
+    const unit = k === 'raid' ? 'bosses' : k === 'mplus' ? 'runs' : 'activities';
+    return `<div class="mc-vr" data-tip="${l}: ${v.done} ${unit} done &middot; slots at ${(v.thresholds || []).join(' / ')}"><span>${l}</span><span class="pips">${(v.thresholds || []).map(t => `<i class="${v.done >= t ? 'on' : ''}"></i>`).join('')}</span><em>${v.done}</em></div>`;
+  }).join('')}</div></div>`;
+}
+/* Raid progress this week, one box per difficulty: different bosses killed since the reset (from raidKills) */
+function mcRaid(c) {
+  const kills = c.raidKills || [], total = Math.max(BOSS_ORDER.length, new Set(kills.map(k => k.boss)).size);
+  return `<div class="mc-raid"><div class="mc-lbl"><span>Raid this week</span></div><div class="mc-diffs">${['LFR', 'NORMAL', 'HEROIC', 'MYTHIC'].map(d => {
+    const got = kills.filter(k => (k.diffs || []).includes(d)), label = d === 'LFR' ? d : d.charAt(0) + d.slice(1).toLowerCase();
+    return `<div class="mc-diff${got.length ? ' on' : ''}" style="--d:${DIFF[d][1]}" data-tip="${esc(label + ': ' + (got.length ? got.map(k => esc(k.boss)).join('<br>') : 'no kills since the reset'))}"><span>${label}</span><b>${c.raidKills ? got.length : '-'}<i>/${total}</i></b></div>`; }).join('')}</div></div>`;
+}
 function pveCard(c) {
   const open = isOpen(c);
   const mp = String(c.rating || '').replace(/^M\+\s*/, '');
   const raid = (STATE.needs || []).filter(n => n.character === c.name && n.kind === 'Gear' && bossOf(n.source));
-  const items = new Set(raid.map(n => n.needed)).size;
   const bossCount = {};
   raid.forEach(n => { const b = bossOf(n.source); bossCount[b] = (bossCount[b] || new Set()).add(n.needed); });
   const top = Object.entries(bossCount).sort((a, b) => b[1].size - a[1].size || BOSS_ORDER.indexOf(a[0]) - BOSS_ORDER.indexOf(b[0]))[0];
@@ -423,25 +463,33 @@ function pveCard(c) {
   const col = wk.characters.indexOf(c.name);
   const wrows = col < 0 ? [] : wk.rows.filter(r => r.cells[col] !== null && r.cells[col] !== undefined);
   const wdone = wrows.filter(r => r.cells[col]).length;
-  const issues = bad + warn;
-  return `<div class="char pvpc${open ? ' open' : ''}" style="--accent:${accentFor(c.cls)};${classBg(c.cls)}" data-pvpcard="${esc(c.name)}">
+  const main = (c.main || [])[0] || c.specSelected || '';
+  const chip = (cls, k, v, tip) => `<div class="mc-chip ${cls}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${k}</span><b>${v}</b></div>`;
+  const enchTxt = ench.length ? (bad || warn ? [bad ? bad + ' missing' : '', warn ? warn + ' off' : ''].filter(Boolean).join(' · ') : 'All set') : '-';
+  return `<div class="char pvpc mcard${open ? ' open' : ''}" style="--accent:${accentFor(c.cls)};${classBg(c.cls)}" data-pvpcard="${esc(c.name)}">
     <div class="pvp-sum">
-      <div class="char-head"><div><div class="name-row">${classIcon(c.cls)}<span class="char-name">${esc(c.name)}</span>${profileLinks(c.name)}</div><div class="char-meta meta-row">${esc(c.cls)}<button type="button" class="toggle-btn" data-cardtoggle="${esc(c.name)}">${open ? 'Collapse' : 'Expand'} <span class="chev">&#9662;</span></button></div></div>
-        <div class="headline-row"><div class="headline"><div class="lbl">M+ rating</div><div class="big">${f1(mp)}</div></div>
-          <div class="headline"><div class="lbl">ilvl</div><div class="big">${f2(c.ilvl)}</div></div></div></div>
-      <div class="sec">${bisBlock(c)}</div>
-      ${vaultBlock(c)}
-      <div class="minis">
-        <div class="mini"><div class="k">Raid items</div><div class="v">${(STATE.needs || []).length ? items : '-'}</div></div>
-        <div class="mini" ${top ? `data-tip="${esc(top[0])}: ${top[1].size} item${top[1].size === 1 ? '' : 's'}"` : ''}><div class="k">Top boss</div><div class="v" style="font-size:13px;line-height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${top ? esc(top[0]) + ' (' + top[1].size + ')' : '-'}</div></div>
-        <div class="mini"><div class="k">Enchants &amp; gems</div><div class="v${ench.length && !issues ? ' ok' : ''}" style="${bad ? 'color:var(--bad)' : warn ? 'color:var(--warn)' : ''}">${ench.length ? (issues ? `${bad ? bad + ' missing' : ''}${bad && warn ? ', ' : ''}${warn ? warn + ' diff' : ''}` : 'All set') : '-'}</div></div>
-        <div class="mini"><div class="k">This week</div><div class="v${wrows.length && wdone === wrows.length ? ' ok' : ''}">${wrows.length ? wdone + ' / ' + wrows.length : '-'}</div></div>
+      <div class="mc-head">
+        <img class="mc-cls" src="${ICON_BASE}${classIconName(c.cls)}.jpg" alt="" loading="lazy">
+        <div class="mc-id"><div class="mc-name">${esc(c.name)}</div><div class="mc-sub">${main ? specIc(main) + '<span>' + esc(main) + '</span> &middot; ' : ''}${esc(c.cls)}</div></div>
+        <div class="mc-nums"><div><span>Item level</span><b>${f2(c.ilvl)}</b></div><div><span>Mythic+</span><b style="color:${rioColor(mp)}">${f1(mp)}</b></div></div>
       </div>
-      ${c.logs && !c.logs.error ? `<div class="logs-line"><span>Logs</span><span data-tip="Raid by item level">Raid ilvl${pctHtml(c.logs.raidAvg)}</span><span data-tip="Mythic+ by key level">M+ key${pctHtml(c.logs.dungeonAvg)}</span>${c.logs.raidAvgAll != null || c.logs.dungeonAvgAll != null ? `<span data-tip="Compared with every player of the spec">Overall R${pctHtml(c.logs.raidAvgAll)} M+${pctHtml(c.logs.dungeonAvgAll)}</span>` : ''}</div>` : ''}
+      ${mcBis(c)}
+      ${mcRaid(c)}
+      ${mcVault(c) || '<div class="mc-vault"><p class="empty">Great Vault loads with live data.</p></div>'}
+      <div class="mc-chips">
+        ${chip('', 'Next boss', top ? esc(top[0]) + ' <i>' + top[1].size + '</i>' : '-', top ? top[0] + ': ' + top[1].size + ' BiS item' + (top[1].size === 1 ? '' : 's') + ' for you' : '')}
+        ${chip(bad ? 'bad' : warn ? 'warn' : ench.length ? 'ok' : '', 'Enchants &amp; gems', enchTxt)}
+        ${chip(wrows.length && wdone === wrows.length ? 'ok' : '', 'This week', wrows.length ? wdone + ' / ' + wrows.length : '-')}
+      </div>
+      ${c.logs && !c.logs.error ? `<div class="logs-line"><span>Warcraft Logs</span><span data-tip="Raid, by item level">Raid${pctHtml(c.logs.raidAvg)}</span><span data-tip="Mythic+, by key level">M+${pctHtml(c.logs.dungeonAvg)}</span>${c.logs.raidAvgAll != null || c.logs.dungeonAvgAll != null ? `<span data-tip="Compared with every player of the spec">Overall R${pctHtml(c.logs.raidAvgAll)} M+${pctHtml(c.logs.dungeonAvgAll)}</span>` : ''}<span class="mc-links">${profileLinks(c.name)}</span></div>` : `<div class="logs-line"><span class="mc-links">${profileLinks(c.name)}</span></div>`}
+      <button type="button" class="mc-more" data-cardtoggle="${esc(c.name)}">${open ? 'Hide details' : 'Details'} <span class="chev">&#9662;</span></button>
     </div>
-    <div class="pvp-more">${logsBlock(c)}<div class="pvp-more-grid" style="grid-template-columns:1fr 1fr"><div>${killsBlock(c)}${targetsBlock(c)}</div><div>${enchantBlock(c)}${weeklyChecks(c)}</div></div>
-      <div class="foot">Gear pulled ${esc(c.pulled || '-')}</div></div>
   </div>`;
+}
+function mcDetail(c) {
+  return `<div class="mc-detail" style="--accent:${accentFor(c.cls)}"><div class="mcd-head">${classIcon(c.cls)}<b>${esc(c.name)}</b><span class="hint">details &middot; gear pulled ${esc(c.pulled || '-')}</span>
+      <button type="button" class="mc-close" data-cardtoggle="${esc(c.name)}">Close &#10005;</button></div>
+    ${vaultBlock(c)}${logsBlock(c)}<div class="pvp-more-grid" style="grid-template-columns:1fr 1fr"><div>${killsBlock(c)}${targetsBlock(c)}</div><div>${enchantBlock(c)}${weeklyChecks(c)}</div></div></div>`;
 }
 
 function miniCard(c) {
@@ -459,7 +507,8 @@ function miniCard(c) {
 function sectionHtml(list, key) {
   BIS_ROWS = Math.max(0, ...list.map(c => (c.bis || []).map(parseBis).filter(Boolean).length));
   const open = list.find(c => openCard[key] === c.name && !c.error);
-  if (!open) return { cls: '', html: list.map(charCard).join('') };
+  if (key === 'pve') return { cls: open ? 'mc-has-open' : '', html: list.map(charCard).join('') + (open ? mcDetail(open) : '') };
+  if (!open || key === 'pvp') return { cls: '', html: list.map(charCard).join('') };
   return { cls: 'has-open', html: charCard(open) + list.filter(c => c !== open).map(c => c.error ? charCard(c) : miniCard(c)).join('') };
 }
 
@@ -745,79 +794,143 @@ function teamPanel(t) {
     const lv = ok.map(m => { const r = runOf(m, d); return r && r.timed ? r.level : 0; });
     return { d, short: (ok.map(m => runOf(m, d)).find(Boolean) || {}).short || '', min: Math.min(...lv), below: ok.filter(m => { const r = runOf(m, d); return !r || r.score < PER_DUNGEON; }).length };
   }).sort((a, b) => a.min - b.min || b.below - a.below);
-  const resTeam = ok.length ? Math.min(...ok.map(resilientLevel)) : 0;
-  const head = `<tr><th>Dungeon</th>${ok.map(m => `<th style="color:${classHex(m.cls)}">${classIcon(m.cls, 'sm')}${esc(m.name)}</th>`).join('')}<th>Whole team timed</th><th>Next team key</th></tr>`;
-  const focusSet = new Set(rows.slice(0, 3).map(r => r.d));   // the team's three weakest dungeons
+  const resTeam = ok.length ? Math.min(...ok.map(resilientLevel)) : 0, nextRes = resTeam + 1;
+  const focusSet = new Set(rows.slice(0, 3).map(r => r.d));
+  const done = ok.filter(m => m.score >= GOAL).length;
+  const needFor = rows.filter(r => r.min < nextRes).map(r => ({ r, who: ok.filter(m => { const x = runOf(m, r.d); return !x || !x.timed || x.level < nextRes; }) }));
+  // Summary tiles
+  const tiles = `<div class="tm-sum">
+    <div class="tm-t"><span>Team resilient</span><b>${resTeam ? '+' + resTeam : '-'}</b><small>everyone has timed every dungeon at this level</small></div>
+    <div class="tm-t next"><span>Next: resilient +${nextRes}</span>${needFor.length ? needFor.map(({ r, who }) => `<div class="tm-need"><b>${esc(r.short || r.d)} +${nextRes}</b> ${who.map(m => `<span style="color:${classHex(m.cls)}">${esc(m.name)}</span>`).join(', ')}</div>`).join('') : '<small>Already there</small>'}</div>
+    <div class="tm-t"><span>Keys for 3,600</span><b>${goal.level ? `+${goal.level - 1}&ndash;${goal.level}` : '-'}</b><small>timed in every dungeon &asymp; ${PER_DUNGEON} points each</small></div>
+    <div class="tm-t"><span>At 3,600</span><b>${done}<i>/${ok.length}</i></b><small>${ok.filter(m => m.score < GOAL).map(m => `${esc(m.name)} ${Math.ceil(GOAL - m.score)}`).join(' &middot; ') || 'everyone made it'}</small></div>
+  </div>`;
+  // Dungeon grid: one row per dungeon, one chip per player (score on hover), click a row for details
+  const cols = `grid-template-columns: minmax(170px, 1.4fr) repeat(${ok.length}, minmax(54px, 1fr)) 96px`;
+  const head = `<div class="dg-row dg-head" style="${cols}"><span>Dungeon</span>${ok.map(m => `<span style="color:${classHex(m.cls)}">${classIcon(m.cls, 'sm')}${esc(m.name)}</span>`).join('')}<span>Team &rsaquo; next</span></div>`;
   const body = rows.map(r => {
-    const focus = focusSet.has(r.d);
-    const dkey = t.name + '|' + r.d, dOpen = openDungeon.has(dkey);
-    return `<tr class="${focus ? 'focus' : ''}"><td>${esc(r.d)}${focus ? '<span class="tag-focus">FOCUS</span>' : ''}<button type="button" class="dbtn" data-dungeon="${esc(dkey)}">${dOpen ? 'Collapse &#9652;' : 'Details &#9662;'}</button></td>` +
-      ok.map(m => { const x = runOf(m, r.d); return `<td class="cell">${x ? `<span class="lv ${lvClass(x.score)}${x.timed ? '' : ' untimed'}" data-tip="${esc(m.name)}: +${x.level} ${x.timed ? 'timed' + (x.upgrades > 1 ? ' (+' + x.upgrades + ')' : '') : 'not timed'}, ${x.score.toFixed(1)} points">+${x.level}</span><span class="sc">${x.score.toFixed(0)}</span>` : '<span class="empty">-</span>'}</td>`; }).join('') +
-      `<td><b${r.min === resTeam ? ' class="res-limit" data-tip="This dungeon sets the team resilient level"' : ''}>${r.min ? '+' + r.min : '-'}</b></td><td><b style="color:${focus ? '#ff9d6e' : 'var(--ok)'}">+${Math.max(r.min + 1, 2)}</b></td></tr>` +
-      (dOpen ? `<tr class="drow"><td colspan="${ok.length + 3}">${dungeonDetails(t.name, r.d, ok)}</td></tr>` : '');
+    const focus = focusSet.has(r.d), dkey = t.name + '|' + r.d, dOpen = openDungeon.has(dkey);
+    return `<div class="dg-row${focus ? ' focus' : ''}${dOpen ? ' open' : ''}" style="${cols}" data-dungeon="${esc(dkey)}">
+      <span class="dg-name"><span class="chev">&#9656;</span>${esc(r.d)}${focus ? '<em>focus</em>' : ''}</span>` +
+      ok.map(m => { const x = runOf(m, r.d); return x ? `<span class="dg-c"><span class="lv ${lvClass(x.score)}${x.timed ? '' : ' untimed'}" data-tip="${esc(m.name)}: +${x.level} ${x.timed ? 'timed' + (x.upgrades > 1 ? ' (+' + x.upgrades + ')' : '') : 'not timed'} &middot; ${x.score.toFixed(1)} points">${x.level}</span></span>` : '<span class="dg-c"><span class="empty">-</span></span>'; }).join('') +
+      `<span class="dg-team"><b class="${r.min === resTeam ? 'lim' : ''}">${r.min ? '+' + r.min : '-'}</b><i>&rsaquo;</i><b class="nx">+${Math.max(r.min + 1, 2)}</b></span></div>` +
+      (dOpen ? `<div class="dg-det">${dungeonDetails(t.name, r.d, ok)}</div>` : '');
   }).join('');
-  const near = goal.table.filter(([l]) => l >= goal.level - 2 && l <= goal.level + 1).map(([l, sc]) => `+${l} &asymp; ${Math.round(sc)}`).join(', ');
-  const goalLine = `<p class="hint" style="margin:0 0 10px">3,600 needs about ${PER_DUNGEON} points in each dungeon. From the team's own timed runs: ${near || 'no timed runs yet'},
-    so timing roughly <b>+${goal.level - 1} to +${goal.level}</b> in every dungeon gets there.
-    Team resilient level: <b>${resTeam ? '+' + resTeam : 'not yet'}</b> (the lowest level every player has timed in every dungeon).
-    <b style="color:#ff9d6e">FOCUS</b> marks the team's three weakest dungeons: push these first to raise the resilient level.</p>`;
   const cards = t.members.map(base => {
     const m = shownMember(t.name, base);
     const toons = toonsOf(base);
-    const swap = toons.length > 1 ? `<div class="picker"><span class="pl">${esc(base.player || base.name)}'s toons</span><div class="row">${toons.map(o =>
-      `<button type="button" class="pick${o === m ? ' on' : ''}" data-teampick="${esc(t.name + '|' + base.name + '|' + o.name)}" style="${o === m ? '' : 'color:' + classHex(o.cls)}" title="${esc(o.name)}">${esc(o.name)}</button>`).join('')}</div></div>` : '';
-    if (m.error) return `<div class="member"><div class="mh"><span class="mn">${esc(m.name)}</span></div><p class="empty">Not found on Raider.io (${esc(m.error)})</p>${swap}</div>`;
+    const swap = toons.length > 1 ? `<div class="tm-pick">${toons.map(o =>
+      `<button type="button" class="pick${o === m ? ' on' : ''}" data-teampick="${esc(t.name + '|' + base.name + '|' + o.name)}" style="${o === m ? '' : 'color:' + classHex(o.cls)}" title="Show ${esc(o.name)}">${esc(o.name)}</button>`).join('')}</div>` : '';
+    if (m.error) return `<div class="tm-p"><div class="tm-ph"><b>${esc(m.name)}</b></div><p class="empty">Not found on Raider.io (${esc(m.error)})</p>${swap}</div>`;
     const res = resilientLevel(m), gap = Math.max(0, GOAL - m.score);
-    const ench = (m.missingEnchants || []).length
-      ? `<span class="pill bad">Missing enchant: ${esc(m.missingEnchants.map(slotName).join(', '))}</span>` : `<span class="pill ok">Enchants OK</span>`;
-    const dia = m.diamond ? `<span class="pill ok">Eversong Diamond</span>` : `<span class="pill bad">No Eversong Diamond</span>`;
+    const flags = [(m.missingEnchants || []).length ? `<span class="pill bad" data-tip="${esc(m.missingEnchants.map(slotName).join(', '))}">Enchants</span>` : '', m.diamond ? '' : '<span class="pill bad">No diamond</span>'].join('');
     const weakest = (m.runs || []).slice().sort((a, b) => a.score - b.score).slice(0, 2).map(r => `${r.short} +${r.level}`).join(', ');
-    return `<div class="member" style="--accent:${accentFor(m.cls)};${classBg(m.cls)}">
-      <div class="mh"><div>${classIcon(m.cls, 'sm')}<span class="mn" style="color:${classHex(m.cls)}">${esc(m.name)}</span> ${profileLinks(m.name, m.realm, m.region)}</div><span class="mr" style="color:${esc(m.color || '#fff')}">${f1(m.score)}</span></div>
-      <div class="ms">${esc(m.spec)} ${esc(m.cls)} &middot; ${esc(m.realmName || m.realm)}</div>
-      <div class="row2"><span>ilvl <b>${f2(m.ilvl)}</b></span><span class="res-badge${res && res === resTeam ? ' low' : ''}" data-tip="Highest level timed in every dungeon">Resil ${res ? '+' + res : '-'}</span><span>${gap ? `To 3,600 <b>${Math.ceil(gap)}</b>` : '<b style="color:var(--ok)">3,600 reached</b>'}</span></div>
-      <div class="meter" style="margin-top:6px"><div style="width:${Math.min(100, m.score / GOAL * 100).toFixed(1)}%"></div></div>
-      ${weakest ? `<div class="row2"><span>Lowest: <b>${esc(weakest)}</b></span></div>` : ''}
-      <div class="chips">${ench}${dia}</div>${swap}</div>`;
+    return `<div class="tm-p" style="--accent:${accentFor(m.cls)}">
+      <div class="tm-ph">${classIcon(m.cls, 'sm')}<b style="color:${classHex(m.cls)}">${esc(m.name)}</b><span class="tm-sc" style="color:${esc(m.color || '#fff')}">${f1(m.score)}</span></div>
+      <div class="tm-ps">${esc(m.spec)} ${esc(m.cls)} &middot; ilvl ${f2(m.ilvl)} ${profileLinks(m.name, m.realm, m.region)}</div>
+      <div class="meter"><div style="width:${Math.min(100, m.score / GOAL * 100).toFixed(1)}%"></div></div>
+      <div class="tm-pr"><span class="res-badge${res && res === resTeam ? ' low' : ''}">Resil ${res ? '+' + res : '-'}</span><span>${gap ? 'To go <b>' + Math.ceil(gap) + '</b>' : '<b style="color:var(--ok)">3,600 &#10003;</b>'}</span>${flags || '<span class="pill ok">Gear OK</span>'}</div>
+      ${weakest ? `<div class="tm-low">Lowest: <b>${esc(weakest)}</b></div>` : ''}${swap}</div>`;
   }).join('');
-  const nextRes = resTeam + 1;
-  const needFor = rows.filter(r => r.min < nextRes);
-  const resStrip = `<div class="res-strip">
-      <div class="res-big"><span class="k">Team resilient</span><span class="v">${resTeam ? '+' + resTeam : '-'}</span><span class="hint">every player has timed every dungeon at this level</span></div>
-      <div class="res-next"><span class="k">To reach resilient +${nextRes}</span>${needFor.length ? needFor.map(r => {
-        const who = ok.filter(m => { const x = runOf(m, r.d); return !x || !x.timed || x.level < nextRes; }).map(m => m.name);
-        return `<span class="res-need" data-tip="Still needs a timed +${nextRes}: ${esc(who.join(', '))}">${esc(r.short || r.d)} <b>+${nextRes}</b> <span class="hint">(${who.length})</span></span>`; }).join('') : '<span class="hint">Already there</span>'}</div>
-    </div>`;
-  return `<div class="card"><div class="card-head"><h2>${esc(t.name)} <span class="hint">${esc(t.day || '')}</span></h2><span class="hint">Green 450+, yellow within 30, red lower; dashed = not timed</span></div>
-    ${resStrip}${goalLine}<div class="table-wrap"><table class="matrix"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-    <div class="members">${cards}</div>
-    <div class="sec"><div class="sec-title"><span>Group toolkit</span><span class="hint">updates with the toons picked above</span></div>${toolkitHtml(ms)}</div></div>`;
+  return `<div class="card tm-card"><div class="card-head"><h2>${esc(t.name)} <span class="hint">${esc(t.day || '')}s</span></h2>
+      <span class="legend"><span><span class="lv good">18</span> 450+</span><span><span class="lv mid">16</span> within 30</span><span><span class="lv low">14</span> lower</span><span><span class="lv good untimed">15</span> not timed</span></span></div>
+    ${tiles}
+    <div class="dg">${head}${body}</div>
+    <div class="tm-players">${cards}</div>
+    <details class="tm-kit"><summary>Group toolkit <span class="hint">buffs, dispels, lust and battle rez for the toons picked above</span></summary>${toolkitHtml(ms)}</details></div>`;
 }
 
 
 /* ------------------------------------------------------------------ render */
 function renderAll() { if (STATE) render(STATE, LIVE, WHEN); }
 
+/* ---------- This Week: schedule, Great Vault and the top kill target */
+const SCHEDULE = [
+  { dow: 2, h: 19, m: 0, len: 3, what: 'Apotheosis raid', where: 'Heroic', kind: 'raid' },
+  { dow: 3, h: 19, m: 0, len: 3, what: 'Mythic+: Rocinante', where: 'Resilient keys', kind: 'mplus' },
+  { dow: 0, h: 7, m: 0, len: 4, what: 'Mythic+: SG-1', where: '8 AM Eastern', kind: 'mplus' }
+];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const ctNow = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' }));
+function untilCT(dow, h, m, lenH) {   // ms until the next start; negative while it is on
+  const n = ctNow(), t = new Date(n); t.setHours(h, m || 0, 0, 0);
+  let add = (dow - n.getDay() + 7) % 7;
+  if (add === 0 && n - t > (lenH || 0) * 3600000) add = 7;
+  t.setDate(t.getDate() + add);
+  return t - n;
+}
+const dur = ms => { const mins = Math.max(0, Math.round(ms / 60000)), d = Math.floor(mins / 1440), h = Math.floor(mins % 1440 / 60), m = mins % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+const clock = (h, m) => `${(h % 12) || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`;
+function weekHero(state, data) {
+  const chars = (state.characters || []).filter(c => !c.pvp && c.vault).sort((a, b) => (PVE_ORDER.indexOf(a.name) + 1 || 99) - (PVE_ORDER.indexOf(b.name) + 1 || 99));
+  const ev = SCHEDULE.map(e => Object.assign({ ms: untilCT(e.dow, e.h, e.m, e.len) }, e)).sort((a, b) => a.ms - b.ms);
+  const sched = ev.map((e, i) => `<div class="hs-row${i === 0 ? ' next' : ''} ${e.kind}"><span class="d">${DAYS[e.dow]}<small>${clock(e.h, e.m)} CT</small></span><span class="w"><b>${esc(e.what)}</b><small>${esc(e.where)}</small></span><span class="t">${e.ms <= 0 ? '<em class="live">On now</em>' : 'in ' + dur(e.ms)}</span></div>`).join('');
+  const vault = chars.map(c => {
+    const rows = [['raid', 'R'], ['mplus', 'M+'], ['world', 'W']].map(([k, l]) => { const v = c.vault.find(x => x.kind === k);
+      return v ? `<span class="hv-g" data-tip="${esc(c.name)} ${l === 'R' ? 'Raid' : l === 'M+' ? 'Mythic+' : 'World'}: ${v.done} done (slots at ${v.thresholds.join(' / ')})"><small>${l}</small>${v.thresholds.map(t => `<i class="${v.done >= t ? 'on' : ''}"></i>`).join('')}</span>` : ''; }).join('');
+    const n = c.vault.reduce((x, v) => x + v.thresholds.filter(t => v.done >= t).length, 0);
+    return `<div class="hv-row" style="--accent:${accentFor(c.cls)}">${classIcon(c.cls, 'sm')}<span class="nm">${esc(c.name)}</span><span class="hv-gs">${rows}</span><b class="hv-n">${n}<i>/9</i></b></div>`;
+  }).join('');
+  const all = chars.reduce((x, c) => x + c.vault.reduce((y, v) => y + v.thresholds.filter(t => v.done >= t).length, 0), 0);
+  // Top kill target: "Boss (Raid) (N items)" + who needs what from it
+  const tk = (data.glance.find(([k]) => /top kill target/i.test(k)) || [])[1] || '';
+  const tm = tk.match(/^(.*?)\s*\(([^)]*)\)\s*\((\d+)\s*items?\)/i);
+  const boss = tm ? tm[1] : tk, inst = tm ? tm[2] : '', cnt = tm ? tm[3] : '';
+  const who = {};
+  (state.needs || []).filter(n => n.kind === 'Gear' && bossOf(n.source) === boss).forEach(n => { (who[n.character] = who[n.character] || new Set()).add(n.needed); });
+  const whoHtml = Object.entries(who).sort((a, b) => b[1].size - a[1].size).map(([n, set]) => `<div class="ht-who">${killBox(n, boss)}${colored(n)}<span class="hint">${set.size} item${set.size === 1 ? '' : 's'}</span></div>`).join('');
+  return `<div class="hero">
+    <div class="card hero-sched"><div class="h-lbl">Raid &amp; key nights</div><div class="hs">${sched}</div></div>
+    <div class="card hero-vault"><div class="h-lbl">Great Vault <span class="hint">${all} of ${chars.length * 9} slots</span></div>${vault || '<p class="empty">Loads with live data.</p>'}<a class="h-link" href="#loot">Loot &amp; Vault &rsaquo;</a></div>
+    <div class="card hero-target"><div class="h-lbl">Top kill target</div>${boss ? `<div class="ht-boss">${esc(boss)}</div><div class="ht-sub">${esc(inst)}${cnt ? ' &middot; ' + cnt + ' BiS items across your characters' : ''}</div><div class="ht-list">${whoHtml}</div>` : '<p class="empty">Nothing needed from raids.</p>'}<a class="h-link" href="#loot">Who needs what &rsaquo;</a></div>
+  </div>`;
+}
+/* The strip at the top: best item level, best Mythic+ score, vault and to-dos (the reset countdown is in the header) */
+function kpiStrip(state) {
+  const num = v => parseFloat(String(v || '').replace(/[^\d.]/g, '')) || 0;
+  const chars = state.characters || [], best = f => chars.filter(c => !c.error && f(c) > 0).sort((a, b) => f(b) - f(a))[0];
+  const il = best(c => num(c.ilvl)), mp = best(c => c.pvp ? 0 : num(String(c.rating || '').replace(/^M\+\s*/, '')));
+  const vc = chars.filter(c => c.vault), slots = vc.reduce((n, c) => n + c.vault.reduce((m, v) => m + (v.thresholds || []).filter(t => v.done >= t).length, 0), 0), max = vc.length * 9;
+  const todos = state.todo || [], open = todos.filter(t => !t.done), high = open.filter(t => t.priority === 'High').length;
+  const mpv = mp ? num(String(mp.rating).replace(/^M\+\s*/, '')) : 0;
+  const tile = (href, label, value, sub, extra) => `<a class="kpi" href="${href}"><span>${label}</span><b>${value}</b><small>${sub}</small>${extra || ''}</a>`;
+  return tile('#chars', 'Highest item level', il ? f2(il.ilvl) : '-', il ? colored(il.name) : 'No data yet')
+    + tile('#mplus', 'Top Mythic+ score', mp ? `<i style="color:${rioColor(mpv)}">${f1(mpv)}</i>` : '-', mp ? colored(mp.name) : 'No data yet')
+    + tile('#loot', 'Great Vault this week', max ? `${slots}<em>/${max}</em>` : '-', max ? 'slots unlocked' : 'Loads with live data', max ? `<div class="meter"><div style="width:${Math.round(slots / max * 100)}%"></div></div>` : '')
+    + tile('#todo-card', 'Open to-dos', LIVE ? open.length : '-', LIVE ? (high ? `${high} high priority` : 'nothing urgent') : 'Loads with live data');
+}
+const GLANCE_LINK =[[/to-?dos/i, '#todo-card', 'list'], [/bis/i, '#loot', 'gear'], [/enchant/i, '#chars', 'ench'], [/craft/i, '#chars', 'craft'], [/bonus/i, '#loot', 'roll'], [/vault/i, '#loot', 'vault']];
+
+/* The badge under the title: live, a copy saved in this browser, or the built-in snapshot */
+let SAVED_COPY = false;
+function paintStatus() {
+  const fresh = LIVE && !SAVED_COPY;
+  $('src').className = 'src ' + (fresh ? 'live' : 'snap');
+  $('src').textContent = fresh ? 'Live from Google Sheets' : LIVE ? 'Saved copy' : 'Snapshot';
+  $('when').textContent = (fresh ? 'Loaded ' : LIVE ? 'From ' : 'Taken ') + WHEN;
+}
+/* The feed can leave these lists out; fill them in once so every block can rely on them */
+function fillLists(c) {
+  (c.vault || []).forEach(v => { v.thresholds = v.thresholds || []; v.slots = v.slots || []; });
+  (c.raidKills || []).forEach(k => { k.diffs = k.diffs || []; });
+}
+
 function render(state, live, when) {
   STATE = state; LIVE = live; WHEN = when;
+  [state.characters, state.guests, ...(state.friends || []).map(f => f.members)].forEach(list => (list || []).forEach(fillLists));
   const data = fromGrid(state.dashboard || []);
   $('reset').textContent = data.reset || '';
-  $('src').className = 'src ' + (live ? 'live' : 'snap');
-  $('src').textContent = live ? 'Live from Google Sheets' : 'Snapshot';
-  $('when').textContent = (live ? 'Loaded ' : 'Taken ') + when;
+  paintStatus();
 
   const isText = v => isNaN(Number(v)) && v.length > 12;
   const chars = state.characters || [];
-  const vaultChars = chars.filter(c => c.vault);
-  const glance = data.glance.slice();
-  if (vaultChars.length) {
-    const open = vaultChars.reduce((n, c) => n + c.vault.reduce((m, v) => m + (v.thresholds || []).filter(t => v.done >= t).length, 0), 0);
-    glance.push(['Great Vault slots unlocked', open + ' / ' + vaultChars.length * 9]);
-  }
-  const nums = glance.filter(([, v]) => !isText(v)), texts = glance.filter(([, v]) => isText(v));
-  $('glance').style.gridTemplateColumns = window.innerWidth > 900 ? `repeat(${nums.length || 1}, 1fr)` : '';
-  $('glance').innerHTML = [...nums, ...texts].map(([k, v]) =>
-    `<div class="stat-box${isText(v) ? ' wide full' : ''}"><h3>${esc(k)}</h3><p>${esc(v || '-')}</p></div>`).join('');
+  // To-dos and the vault are in the strip above, so these tiles are the sheet's other counts
+  const nums = data.glance.filter(([k, v]) => !isText(v) && !/to-?dos/i.test(k));
+  $('kpis').innerHTML = kpiStrip(state);
+  $('week-hero').innerHTML = weekHero(state, data);
+  $('glance').innerHTML = nums.map(([k, v]) => { const l = GLANCE_LINK.find(([re]) => re.test(k)) || [, '#week', ''];
+    return `<a class="stat-box sb-${l[2]}" href="${l[1]}"><h3>${esc(k.replace(/\s*\(all specs\)/i, ''))}</h3><p>${esc(v || '-')}</p></a>`; }).join('');
 
   const byOrder = order => (a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99);
   const pve = chars.filter(c => !c.pvp).sort(byOrder(PVE_ORDER)), pvp = chars.filter(c => c.pvp);
@@ -833,29 +946,33 @@ function render(state, live, when) {
   const todos = state.todo || [];
 
   // To-Do
-  const counts = { Open: todos.filter(t => !t.done).length, Done: todos.filter(t => t.done).length, All: todos.length };
+  const left = rep => todos.filter(t => !t.done && t.repeats === rep).length;
+  const counts = { Open: todos.filter(t => !t.done).length, Daily: left('Daily'), Weekly: left('Weekly'), Done: todos.filter(t => t.done).length, All: todos.length };
+  const onlyRep = todoFilter === 'Daily' || todoFilter === 'Weekly' ? todoFilter : '';
   $('todo-filters').innerHTML = Object.keys(counts).map(f =>
-    `<button type="button" class="chip${f === todoFilter ? ' on' : ''}" data-filter="${f}">${f} (${counts[f]})</button>`).join('');
+    `<button type="button" class="chip${f === todoFilter ? ' on' : ''}" data-filter="${f}" aria-pressed="${f === todoFilter}">${f} (${counts[f]})</button>`).join('');
   const prio = { High: 0, Medium: 1, Low: 2 };
   const sortT = (a, b) => (a.done - b.done) || ((prio[a.priority] ?? 3) - (prio[b.priority] ?? 3)) || (a.row - b.row);
   // Daily and weekly tasks reset on their own, so they stay listed (struck through) when done.
   const own = t => t.category === 'Crafters' || t.category === 'Leveling';
   const groups = [
     ['Overall & account wide', '', t => !own(t) && (!t.repeats || t.repeats === 'None'), true],
-    ['Daily', 'Resets every day at 10 AM Central', t => !own(t) && t.repeats === 'Daily', false],
-    ['Weekly', 'Resets Tuesdays at 10 AM Central', t => !own(t) && t.repeats === 'Weekly', false],
-    ['Crafters: weekly knowledge', 'Resets Tuesdays at 10 AM Central', t => t.category === 'Crafters', false],
+    ['Daily', 'Resets every day', t => !own(t) && t.repeats === 'Daily', false],
+    ['Weekly', 'Resets with the weekly reset', t => !own(t) && t.repeats === 'Weekly', false],
+    ['Crafters: weekly knowledge', 'Resets with the weekly reset', t => t.category === 'Crafters', false],
     ['Leveling to 90', '', t => t.category === 'Leveling', true],
   ];
   $('todo').innerHTML = groups.map(([title, hint, test, filtered]) => {
-    let list = todos.filter(test);
-    const left = list.filter(t => !t.done).length;
+    let list = todos.filter(t => test(t) && (!onlyRep || t.repeats === onlyRep));
+    if (onlyRep && !list.length) return '';
+    const left = list.filter(t => !t.done).length, total = list.length;
     if (todoFilter === 'Done') list = list.filter(t => t.done);
     else if (todoFilter === 'Open' && filtered) list = list.filter(t => !t.done);
     list.sort(sortT);
-    return `<div class="todo-group"><h3>${esc(title)} <span class="hint">${left} open${hint ? ' &middot; ' + hint : ''}</span></h3>` +
-      (list.length ? list.map(todoRow).join('') : `<p class="empty" style="padding:6px 0">Nothing here.</p>`) + `</div>`;
-  }).join('');
+    return `<div class="todo-group"><h3>${esc(title)} <span class="hint">${total ? (total - left) + ' of ' + total + ' done' : ''}${hint ? (total ? ' &middot; ' : '') + hint : ''}</span></h3>` +
+      (!filtered && total ? `<div class="meter td-bar"><div style="width:${Math.round((total - left) / total * 100)}%"></div></div>` : '') +
+      (list.length ? list.map(todoRow).join('') : `<p class="empty" style="padding:6px 0">${total ? 'All done here.' : 'Nothing on this list.'}</p>`) + `</div>`;
+  }).join('') || `<p class="empty">No ${esc(todoFilter.toLowerCase())} tasks on the sheet.</p>`;
   $('addform').style.display = canEdit() ? '' : 'none';
 
   // Bonus rolls: grouped by instance, planned order, who needs what from the needs list
@@ -869,19 +986,17 @@ function render(state, live, when) {
     });
     return Object.values(m).sort((a, b) => PLAN_CHARS.indexOf(a.c) - PLAN_CHARS.indexOf(b.c));
   };
-  let totalRolls = 0;
   const body = INSTANCE_ORDER.map(inst => {
     const rows = bonus.filter(b => b.instance === inst);
     if (!rows.length) return '';
-    return `<tr class="group"><td colspan="5">${esc(inst)}</td></tr>` + rows.map(b => {
-      totalRolls += parseInt(b.rolls, 10) || 0;
+    return `<tr class="group"><td colspan="4">${esc(inst)}</td></tr>` + rows.map(b => {
       const list = needsFor(b.boss);
-      const who = list.length ? `<div class="need-grid">${list.map(n => `<span style="display:inline-flex;align-items:center;gap:6px">${killBox(n.c, b.boss)}${colored(n.c)}</span><span class="slot">${esc(slotName(n.slot))}</span><span>${esc(n.item)}</span><span class="specs-tag">${esc([...n.specs].join(', '))}</span>`).join('')}</div>` : '<span class="empty">-</span>';
+      const who = list.length ? `<div class="need-grid kg">${list.map(n => `${colored(n.c)}<span class="slot">${esc(slotName(n.slot))}</span><span>${esc(n.item)}</span><span class="specs-tag">${esc([...n.specs].join(', '))}</span>${killTag(n.c, b.boss)}`).join('')}</div>` : '<span class="empty">Nobody needs anything here</span>';
       const chosen = !!b.plan, sug = b.suggested || '';
       const opts = `<option value="">${!chosen && sug ? 'Suggested: ' + esc(sug) : ''}</option>` + PLAN_CHARS.map(c => `<option${c === b.plan ? ' selected' : ''}>${esc(c)}</option>`).join('');
-      return `<tr><td>${esc(b.boss)}</td><td class="num">${list.length}</td><td>${who}</td>
+      return `<tr><td>${esc(b.boss)}</td><td>${who}</td>
         <td><select class="plan ${chosen ? 'chosen' : (sug ? 'suggested' : '')}" data-plan="${b.row}"${DIS()}>${opts}</select></td>
-        <td class="cb"><input type="number" min="0" max="20" step="1" style="width:64px" data-rolls="${b.row}" value="${esc(b.rolls)}"${DIS()}></td></tr>`;
+        <td class="cb"><input type="number" min="0" max="20" step="1" style="width:64px" data-rolls="${b.row}" value="${esc(b.rolls)}" placeholder="0" title="How many bonus rolls you plan to spend on this boss this week (saved to the sheet)"${DIS()}></td></tr>`;
     }).join('');
   }).join('');
   // Dungeon drops (no bonus-roll plan here; listed so every BiS source is in one place)
@@ -895,14 +1010,14 @@ function render(state, live, when) {
     b[k] = b[k] || { c: n.character, item: n.needed, slot: n.slot, specs: new Set() };
     b[k].specs.add(n.spec);
   });
-  const dungBody = Object.keys(dung).sort().map(place => `<tr class="group"><td colspan="5">${esc(place)} &middot; Mythic+ dungeon</td></tr>` +
+  const dungBody = Object.keys(dung).sort().map(place => `<tr class="group"><td colspan="4">${esc(place)} &middot; Mythic+ dungeon</td></tr>` +
     Object.entries(dung[place]).map(([boss, m]) => {
       const list = Object.values(m).sort((a, b) => PLAN_CHARS.indexOf(a.c) - PLAN_CHARS.indexOf(b.c));
-      return `<tr><td>${esc(boss)}</td><td class="num">${list.length}</td><td><div class="need-grid">${list.map(n => `${colored(n.c)}<span class="slot">${esc(slotName(n.slot))}</span><span>${esc(n.item)}</span><span class="specs-tag">${esc([...n.specs].join(', '))}</span>`).join('')}</div></td><td><span class="hint">Run the dungeon / M+ vault</span></td><td></td></tr>`;
+      return `<tr><td>${esc(boss)}</td><td><div class="need-grid kg">${list.map(n => `${colored(n.c)}<span class="slot">${esc(slotName(n.slot))}</span><span>${esc(n.item)}</span><span class="specs-tag">${esc([...n.specs].join(', '))}</span><span></span>`).join('')}</div></td><td><span class="hint">Run the dungeon / M+ vault</span></td><td></td></tr>`;
     }).join('')).join('');
-  $('bonus').innerHTML = `<thead><tr><th>Source</th><th class="num">Items</th><th>Who needs what</th><th>Plan (who rolls)</th><th class="cb">Rolls this week</th></tr></thead><tbody>` +
-    (body || `<tr><td colspan="5" class="empty">Loads with live data.</td></tr>`) + dungBody +
-    `<tr><td colspan="4"><b>Total rolls planned</b></td><td class="cb"><b>${totalRolls}</b></td></tr></tbody>`;
+  $('bonus').innerHTML = `<thead><tr><th>Source</th><th>Who needs what</th><th>Plan (who rolls)</th><th class="cb" title="How many bonus rolls you plan to spend on this boss this week">Bonus rolls to use</th></tr></thead><tbody>` +
+    (body || `<tr><td colspan="4" class="empty">Loads with live data.</td></tr>`) + dungBody +
+    (bonus.length ? `<tr><td colspan="3"><b>Total bonus rolls planned</b></td><td class="cb"><b>${bonus.reduce((n, b) => n + (parseInt(b.rolls, 10) || 0), 0)}</b></td></tr>` : '') + `</tbody>`;
 
   // Per-character view: each toon's BiS from raids and dungeons, grouped by instance and boss, with who is set to roll there
   const bossInst = {};
@@ -910,8 +1025,7 @@ function render(state, live, when) {
   const gearNeeds = name => {
     const m = {};
     (state.needs || []).filter(n => n.character === name && n.kind === 'Gear').forEach(n => {
-      // One row per item: the same ring or trinket wanted by two specs (or in slot 1 for one and
-      // slot 2 for another) is still one drop
+      // one row per item: the same ring or trinket for two specs or both slots is still one drop
       const k = n.needed;
       m[k] = m[k] || { item: n.needed, slot: n.slot, source: n.source, si: srcInfo(n.source), specs: new Set() };
       m[k].specs.add(n.spec);
@@ -1004,20 +1118,20 @@ function render(state, live, when) {
   paintBonusView();
 
   const teams = state.teams || [];
-  $('teams-wrap').style.display = teams.length ? '' : 'none';
-  $('team-tiles').innerHTML = teams.filter(t => !t.error).map(teamTile).join('');
+  const none = what => `<p class="empty">${live ? 'No ' + what + ' on the sheet yet.' : 'Loads with live data.'}</p>`;
+  $('team-tiles').innerHTML = teams.length ? teams.filter(t => !t.error).map(teamTile).join('') : none('teams');
   const ot = teams.find(t => t.name === openTeam);
   $('team-panel').innerHTML = ot ? teamPanel(ot) : (teams.find(t => t.error) ? teamPanel(teams.find(t => t.error)) : '');
 
   const guests = state.guests || [];
-  $('guest-wrap').style.display = guests.length ? '' : 'none';
-  $('guests').innerHTML = guests.map(guestCard).join('');
+  $('guests').innerHTML = guests.length ? guests.map(guestCard).join('') : none('guests');
 
   // Friend roster pages: <div id="friends" data-roster="Blake">
   const fr = document.getElementById('friends');
   if (fr) {
     const roster = (state.friends || []).find(f => f.name === fr.dataset.roster);
-    if (!roster) fr.innerHTML = `<p class="empty">No "${esc(fr.dataset.roster)}" tab in the Friends Rosters sheet yet, or the script has not run.</p>`;
+    if (!roster && !live) fr.innerHTML = none('characters');
+    else if (!roster) fr.innerHTML = `<p class="empty">No "${esc(fr.dataset.roster)}" tab in the Friends Rosters sheet yet, or the script has not run.</p>`;
     else {
       const order = (fr.dataset.sections || '').split('|').filter(Boolean);
       roster.members.forEach(m => { const sec = m.section || 'Other toons'; if (!order.includes(sec)) order.push(sec); });
@@ -1036,9 +1150,18 @@ function render(state, live, when) {
     const runs = (c.mplusRuns || []).slice().sort((a, b) => b.score - a.score);
     const mp = String(c.rating || '').replace(/^M\+\s*/, '');
     return `<div class="mtile" style="--accent:${accentFor(c.cls)};${classBg(c.cls)}"><div class="mtile-head"><span>${classIcon(c.cls, 'sm')}<span class="n">${esc(c.name)}</span></span><span class="sc">${f1(mp)}</span></div>` +
-      (runs.length ? runs.map(r => `<div class="run"><div>${esc(r.dungeon)} <span class="spec">${esc(r.spec)}</span></div><span class="lvl">+${r.level}</span><span class="score">${Number(r.score).toFixed(1)}</span></div>`).join('')
+      (runs.length ? runs.map(mplusRow).join('')
         : `<p class="empty">Loads with live data.</p>`) + `</div>`;
   }).join('');
+}
+
+/* One best run: dungeon, timed or not (with key upgrades and time left when the feed has them), level and coloured score */
+function mplusRow(r) {
+  const up = Number(r.upgrades) || 0, left = r.par && r.clear ? r.par - r.clear : null;
+  const time = left == null ? '' : ` &middot; ${mmss(left)} ${left >= 0 ? 'left' : 'over'}`;
+  const mark = r.timed == null ? '' : r.timed ? `<span class="mt ok">&#10003; Timed${up > 0 ? ' +' + up : ''}${time}</span>` : `<span class="mt no">&#10005; Over time${time}</span>`;
+  const score = Number(r.score) || 0;
+  return `<div class="run"><div>${esc(r.dungeon)} <span class="spec">${esc(r.spec || '')}</span>${mark}</div><span class="lvl">+${esc(r.level)}</span><span class="score" style="color:${rioColor(score * 8)}" data-tip="${score >= PER_DUNGEON ? 'On pace for 3,600' : Math.ceil(PER_DUNGEON - score) + ' points short of 450'}">${score.toFixed(1)}</span></div>`;
 }
 
 let bonusView = (() => { try { return localStorage.getItem('wowBonusView') || 'boss'; } catch (e) { return 'boss'; } })();
@@ -1151,6 +1274,7 @@ function showSaved() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED_KEY) || 'null');
     if (!saved || !saved.state || !saved.state.generated) return false;
+    SAVED_COPY = true;
     render(saved.state, true, saved.when + ' (updating…)');
     return true;
   } catch (e) { return false; }
@@ -1165,12 +1289,13 @@ async function load(fresh) {
     if (!state.generated) throw new Error('the web app is still on the old script version');
     const when = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
     if (document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName) && !fresh) return;
+    SAVED_COPY = false;
     render(state, true, when);
     try { localStorage.setItem(SAVED_KEY, JSON.stringify({ when, state })); } catch (er) { /* storage full or blocked */ }
   } catch (e) {
     console.warn('Live load failed, showing snapshot:', e);
     if (!STATE || !LIVE) render(SNAPSHOT, false, SNAPSHOT.generated + ' (live data could not be loaded: ' + e.message + ')');
-    else $('when').textContent = 'Saved copy from ' + String(WHEN).replace(' (updating…)', '') + ' (live update failed)';
+    else { SAVED_COPY = true; WHEN = String(WHEN).replace(/ \((updating…|live update failed)\)$/, '') + ' (live update failed)'; paintStatus(); }
   }
 }
 
