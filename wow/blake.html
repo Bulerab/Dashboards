@@ -3,28 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#060b08">
 <title>WoW Midnight – Blake</title>
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-<link rel="stylesheet" href="wow.css?v=9">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="wow.css?v=21">
 </head>
-<body data-page="friends">
+<body data-page="friends" data-shell="blake">
 <div class="container">
-  <div class="topbar">
-    <div>
-      <h1>&#9876;&#65039; WoW Midnight: Blake</h1>
-      <p class="sub" id="reset"></p>
-      <p class="generated"><span id="src" class="src snap">Snapshot</span><span id="when"></span></p>
-    </div>
-    <button class="lock" id="lock" type="button">&#128274; View only</button>
-  </div>
-  <nav class="nav"><a href="index.html">Personal</a><a href="guests.html">Guests</a><a href="teams.html">Mythic+ Teams</a><a href="blake.html" class="on">Blake</a><a href="gold.html">Gold</a></nav>
-
-  <div id="friends" data-roster="Blake" data-sections="Kona's Toons|Copenhagen's Toons|Blake's Toons"></div>
-
+  <header id="hdr"></header>
+  <main id="main" tabindex="-1">
+    <div id="friends" data-roster="Blake" data-sections="Kona's Toons|Copenhagen's Toons|Blake's Toons"><p class="empty">Loading…</p></div>
+  </main>
 </div>
 <div id="tip"></div>
-<div id="toast"></div>
-<script src="wow.js?v=11"></script>
+<div id="toast" role="status"></div>
+<script src="shell.js?v=21"></script>
+<script src="wow.js?v=21"></script>
 </body>
 </html>

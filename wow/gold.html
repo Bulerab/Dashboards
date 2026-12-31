@@ -3,58 +3,142 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WoW Midnight – Gold Making</title>
+<meta name="theme-color" content="#060b08">
+<title>WoW Midnight – Gold</title>
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-<link rel="stylesheet" href="wow.css?v=9">
-<link rel="stylesheet" href="gold.css?v=7">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="wow.css?v=21">
+<link rel="stylesheet" href="gold.css?v=21">
 </head>
 <body data-page="gold">
 <div class="container">
-  <div class="topbar">
-    <div>
-      <h1>&#129689; WoW Midnight: Gold Making</h1>
-      <p class="sub" id="sub">Inscription glyphs and marks, priced from the Auction House every 2 hours</p>
-      <p class="generated"><span id="src" class="src snap">Loading</span><span id="when"></span></p>
+  <header id="hdr"></header>
+  <main id="main" tabindex="-1">
+  <p class="sub" id="sub">Inscription glyphs and marks, priced from the Auction House every 2 hours</p>
+
+  <section data-view="overview">
+  <div class="card token-card">
+    <div class="card-head"><h2>WoW Token</h2><span class="hint">US region, current price and 24-hour trend</span></div>
+    <div class="token" id="token"><p class="empty">Loading the token price…</p></div>
+  </div>
+  <div class="stats-grid" id="glance"></div>
+  <div class="card">
+    <div class="card-head"><h2>Best right now</h2><span class="hint">The top pick from each tab at current prices</span></div>
+    <div class="bests" id="bestnow"><p class="empty">Waiting for prices.</p></div>
+  </div>
+  <div class="charts">
+    <div class="card">
+      <div class="card-head"><h2>Profit per day: crafts</h2><span class="hint">If you make a fifth of the region's daily sales, at most 50 a day</span></div>
+      <div id="ch-crafts"><p class="empty">Loading…</p></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Gold per hour: farms</h2><span class="hint">Gathering and gold runs, estimated</span></div>
+      <div id="ch-farms"><p class="empty">Loading…</p></div>
     </div>
   </div>
-  <nav class="nav"><a href="index.html">Personal</a><a href="guests.html">Guests</a><a href="teams.html">Mythic+ Teams</a><a href="blake.html">Blake</a><a href="gold.html" class="on">Gold</a></nav>
+  <div class="card">
+    <div class="card-head"><h2>Market movers</h2><span class="hint">Materials furthest from their 30-day average (TSM region data)</span></div>
+    <div class="table-wrap" id="movers"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
 
-  <div class="stats-grid" id="glance"></div>
+  <section data-view="plan">
+  <div class="card" id="plan-card">
+    <div class="card-head"><h2>Today's craft plan</h2><span class="hint" id="plan-note">Known recipes that make gold and actually sell, with a sensible amount for each.</span></div>
+    <div id="plan"><p class="empty">Loading…</p></div>
+  </div>
 
   <div class="card" id="calc-card">
-    <div class="card-head"><h2>Shopping list</h2><span class="hint">Use Add on Hottest sellers or Gold makers, or pick one here. Adding the same item again adds to its count; everything is bought together.</span></div>
-    <div class="calc-form">
-      <label>Add <select id="calc-item"></select></label>
-      <label>How many <input type="number" id="calc-qty" min="1" max="10000" value="10"></label>
-      <button type="button" class="copy add-btn" id="calc-add">Add to list</button>
-      <label class="calc-check"><input type="checkbox" id="calc-goblin"> Goblin vendor prices</label>
-      <button type="button" class="copy" id="kona-export" title="Profitable crafts, their materials and vendor spots, for Kona's Addon: /kona craft, then Import">Copy for Kona's Addon</button>
-    </div>
+    <div class="card-head"><h2>Shopping list</h2>
+      <div class="calc-form">
+        <label>Add <select id="calc-item"></select></label>
+        <label>How many <input type="number" id="calc-qty" min="1" max="10000" value="10"></label>
+        <button type="button" class="copy add-btn" id="calc-add">Add</button>
+        <label class="calc-check"><input type="checkbox" id="calc-goblin"> Goblin prices</label>
+        <button type="button" class="copy" id="kona-export" title="Profitable crafts, their materials and vendor spots, for Kona's Addon: /kona craft, then Import">Copy for Kona's Addon</button>
+      </div></div>
     <div id="cart"></div>
     <div id="calc-out"></div>
   </div>
+  </section>
 
+  <section data-view="scribe">
   <div class="card">
-    <div class="card-head"><h2>Hottest sellers</h2><span class="hint" id="hot-note"></span></div>
-    <div class="table-wrap" id="hot"></div>
+    <div class="card-head"><h2>Highest Volume</h2><span class="hint" id="hot-note"></span></div>
+    <div class="hot-strip" id="hotstrip"></div>
+    <details class="more-box"><summary>All hottest sellers, with filters</summary><div class="table-wrap" id="hot"></div></details>
   </div>
-
   <div class="card">
-    <div class="card-head">
-      <div class="head-left"><h2>Gold makers</h2>
-        <div class="filters" id="maker-filters">
-          <button type="button" class="chip on" data-f="profit">Making gold</button>
-          <button type="button" class="chip" data-f="sells" title="Profitable and selling at least 3 a day across the region (TSM)">Sells well</button>
-          <button type="button" class="chip" data-f="all">All known</button>
-          <button type="button" class="chip" data-f="Glyph">Glyphs</button>
-          <button type="button" class="chip" data-f="Mark">Marks</button>
-        </div></div>
-      <span class="hint" id="maker-note"></span>
-    </div>
-    <div class="table-wrap" id="makers"></div>
+    <div class="card-head"><h2>Glyphs &amp; Marks</h2>
+      <div class="gc-tools">
+        <div class="filters" id="gc-filters">
+          <button type="button" class="chip on" data-gf="profit">Making gold</button>
+          <button type="button" class="chip" data-gf="sells" title="Profitable and selling at least 3 a day across the region (TSM)">Sells well</button>
+          <button type="button" class="chip" data-gf="known">All known</button>
+          <button type="button" class="chip" data-gf="learn" title="Recipes the scribe doesn't know yet: worth learning first, then the rest, with where to get each">Unlearned</button>
+        </div>
+        <select id="gc-sort" aria-label="Sort by"><option value="profit">Best profit</option><option value="day">Profit per day</option><option value="sold">Sells most</option><option value="margin">Best margin</option><option value="name">Name</option></select>
+        <input type="search" id="gc-search" placeholder="Search" aria-label="Search glyphs and marks" autocomplete="off">
+      </div></div>
+    <details class="more-box top"><summary id="gc-fsum">Filters</summary><div id="gc-fbar"></div></details>
+    <div class="gr-list" id="scribe"><p class="empty">Loading…</p></div>
+    <div id="scribe-more"></div>
   </div>
+  </section>
 
+  <section data-view="shuffles">
+  <div class="card">
+    <div class="card-head"><h2>Shuffles &amp; conversions</h2>
+      <div class="gc-tools">
+        <select id="shuf-sort" aria-label="Sort by"><option value="hour">Profit per hour</option><option value="profit">Profit per craft</option><option value="margin">Best margin</option><option value="sold">Sells most</option></select>
+        <input type="search" id="shuf-search" placeholder="Search" aria-label="Search shuffles" autocomplete="off">
+      </div></div>
+    <p class="hint note" id="shuf-note">Buy the inputs, convert, sell what comes out. Average yields from the Gold Goblin Club sheet; edit them on the gold sheet's Shuffles tab.</p>
+    <div class="filters" id="shuf-groups" style="margin-bottom:12px"></div>
+    <div id="shuffles"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
+  <section data-view="farming">
+  <div class="card">
+    <div class="card-head"><h2>Farming</h2>
+      <div class="gc-tools">
+        <select id="farm-sort" aria-label="Sort by"><option value="gph">Gold per hour</option><option value="price">Price</option><option value="trend">Rising fastest</option><option value="sold">Sells most</option></select>
+        <input type="search" id="farm-search" placeholder="Search" aria-label="Search farming" autocomplete="off">
+      </div></div>
+    <p class="hint note" id="farm-note">Approximate gold per hour = what you gather per hour × today's price (after the AH cut). The per-hour numbers are starting guesses: time a run and put your own on the gold sheet's Farming tab.</p>
+    <div class="farm-grid" id="farming"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
+  <section data-view="lockouts">
+  <div class="card">
+    <div class="card-head"><h2>Weekly Lockouts</h2><span class="hint">Which level 90s have run each old raid this week</span></div>
+    <div id="farmlock"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
+  <section data-view="boe">
+  <div class="card">
+    <div class="card-head"><h2>BOE Farming</h2>
+      <div class="gc-tools"><div class="filters"><button type="button" class="chip on" data-boekind="all">Everything</button><button type="button" class="chip" data-boekind="Transmog">Transmog</button><button type="button" class="chip" data-boekind="Mount">Mounts</button><button type="button" class="chip" data-boekind="Pet">Battle pets</button><button type="button" class="chip" data-boekind="Recipe">Recipes</button></div>
+      <select id="boe-exp" aria-label="Expansion"></select></div></div>
+    <p class="hint note">Legacy dungeons and raids ranked by gold per hour: each boss's sellable drops &times; an estimated chance per kill &times; the region's average sale price (slow sellers count for less), plus raw gold from the Gold Farms tab. Set your own minutes per clear; transmog sells realm by realm, so treat prices as a guide.</p>
+    <div class="bf-grid" id="boe"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
+  <section data-view="goldfarms">
+  <div class="card">
+    <div class="card-head"><h2>Gold Farms</h2><span class="hint">Raw gold + vendor items + expected sellable loot per clear, turned into gold per hour. Edit the gold and vendor numbers on the gold sheet's "Gold farms" tab after a run; minutes are saved in this browser.</span></div>
+    <div id="goldfarms"><p class="empty">Loading…</p></div>
+  </div>
+  </section>
+
+  <section data-view="crafts">
   <div class="card">
     <div class="card-head">
       <div class="head-left"><h2>Other professions</h2>
@@ -67,31 +151,40 @@
           <button type="button" class="chip" data-ccat="Pet">Pets</button>
           <button type="button" class="chip" data-ccat="all">Everything</button>
         </div></div>
-      <span class="hint" id="crafts-note">Loading Blacksmithing, Engineering, Leatherworking and Tailoring…</span>
+      <div class="gc-tools"><input type="search" id="craft-search" placeholder="Search" aria-label="Search recipes" autocomplete="off"></div>
     </div>
+    <p class="hint note" id="crafts-note">Loading Blacksmithing, Engineering, Leatherworking and Tailoring…</p>
     <div class="filters" id="craft-profs" style="margin-bottom:10px"></div>
+    <div id="craft-filters"></div>
     <div class="table-wrap" id="crafts"><p class="empty">Loading…</p></div>
   </div>
+  </section>
 
+  <section data-view="mats">
   <div class="card">
-    <div class="card-head"><h2>Worth learning</h2><span class="hint">Recipes the scribe doesn't know yet that would make gold at today's prices</span></div>
-    <div class="table-wrap" id="learn"></div>
+    <div class="card-head"><h2>Mill, make inks &amp; sell</h2><span class="hint">Inks Cõdes can make that sell for more than the herbs and pigments cost. Costs use the cheapest way to get each pigment.</span></div>
+    <div id="inkplay"></div>
   </div>
-
   <div class="card">
-    <div class="card-head"><h2>Inks: craft, buy or trade</h2><span class="hint" id="inks-note">Cheapest of the Auction House, crafting from the cheapest pigment, and the ink trader (Umbral Ink). Recipe costs above use the cheapest.</span></div>
+    <div class="card-head"><h2>Inks: craft, buy or trade</h2><span class="hint" id="inks-note">Cheapest of the Auction House, crafting from the cheapest pigment, and the ink trader (Umbral Ink). Recipe costs use the cheapest.</span></div>
     <div class="table-wrap" id="inks"></div>
   </div>
-
   <div class="card">
-    <div class="card-head"><h2>Pigments: mill or buy</h2><span class="hint">Mill cost is the 5 herbs minus what the other pigments from the same mill sell for, per pigment, using the average yields on the gold sheet's Milling tab. 0g means the spares pay for the herbs.</span></div>
+    <div class="card-head"><h2>Pigments: mill or buy</h2><span class="hint">Mill cost is the 5 herbs minus what the other pigments from the same mill sell for, per pigment (average yields from the gold sheet's Milling tab). 0g means the spares pay for the herbs.</span></div>
     <div class="table-wrap" id="pigments"></div>
   </div>
+  </section>
 
+  <section data-view="crafters">
   <div class="section-title"><h2>Crafters</h2><span class="hint">Professions by character, newest expansion first. Edit the list on the gold sheet's Settings tab.</span></div>
   <div class="gcrafters" id="gcrafters"></div>
+  </section>
+  </main>
 </div>
-<div id="toast"></div>
-<script src="gold.js?v=17"></script>
+<div id="tip"></div>
+<div id="toast" role="status"></div>
+<script src="shell.js?v=21"></script>
+<script src="gold.js?v=21"></script>
+<script src="gold-extras.js?v=21"></script>
 </body>
 </html>
