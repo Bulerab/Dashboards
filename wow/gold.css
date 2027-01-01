@@ -94,6 +94,24 @@ td .sub.warn { color: var(--warn); }
 .l-p { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; } .l-a { fill: rgba(227,179,65,.10); }
 .l-e, .cross circle { fill: var(--gold); stroke: var(--card); stroke-width: 2; } .cross { display: none; } .cross.on { display: block; } .cross line { stroke: var(--muted); stroke-width: 1; }
 .spark { vertical-align: middle; margin-left: 6px; } .spark path { fill: none; stroke: var(--g2); stroke-width: 2; stroke-linejoin: round; } .spark circle { fill: var(--g3); }
+/* token forecast */
+.fc-calls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin-bottom: 14px; }
+.fc-call { padding: 12px 16px; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(0,0,0,.2); }
+.fc-call.buy { border-color: var(--ok-line); } .fc-call.drop { border-color: var(--warn-line); }
+.fc-call > span { font-size: 13px; font-weight: 700; color: var(--gold); } .fc-call > b { display: block; margin-top: 2px; font-size: 24px; line-height: 1.25; color: var(--text-strong); }
+.fc-call p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; } .fc-call strong { color: var(--text-strong); } .fc-call small { display: block; margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--muted-2); }
+.fc-pick { margin: 0 0 8px; } .fc-pick .chip { padding: 6px 13px; }
+#fc-chart { min-height: 290px; overflow: hidden; } .fc-svg { display: block; }
+.fc-g { stroke: var(--line); stroke-width: 1; } .fc-t { fill: var(--muted-2); font-size: 11px; } .fc-t.strong { fill: var(--text-strong); font-weight: 600; }
+.fc-v { stroke-width: 1; opacity: .5; } .fc-v.expansion, .fc-v.prepatch { stroke: var(--g1); } .fc-v.major { stroke: #9fd0ff; } .fc-v.minor { stroke: var(--muted); opacity: .3; }
+.fc-m.expansion { fill: var(--g1); } .fc-m.prepatch { fill: var(--card); stroke: var(--g1); stroke-width: 1.5; } .fc-m.major { fill: #9fd0ff; } .fc-m.minor { fill: var(--muted); }
+.fc-now { stroke: var(--text); stroke-width: 1; opacity: .6; }
+.fc-p { fill: none; stroke: var(--gold); stroke-width: 2; stroke-dasharray: 5 4; } .fc-band { fill: rgba(227,179,65,.18); } .fc-d { fill: var(--gold); stroke: var(--card); stroke-width: 2; }
+.fc-n circle { fill: var(--text-strong); stroke: var(--card); stroke-width: 1.5; } .fc-n text { fill: #0e1712; font-size: 11px; font-weight: 800; text-anchor: middle; }
+.fc-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12.5px; color: var(--muted-2); } .fc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.fc-ctx { margin: 14px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--muted-2); } .fc-ctx b, .fc-how b { color: var(--text-strong); }
+.fc-how { padding: 0 16px 14px; font-size: 13.5px; line-height: 1.55; color: var(--muted-2); } .fc-how p { margin: 0 0 8px; } .fc-how ul { margin: 0 0 10px; padding-left: 20px; } .fc-how a { overflow-wrap: anywhere; }
+.fc-tables table + table { margin-top: 16px; }
 /* best right now */
 .bests { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
 .best { display: block; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(0,0,0,.2); color: var(--text); text-decoration: none; }

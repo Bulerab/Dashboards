@@ -96,7 +96,9 @@
     tokenDone = true;
     drawToken();
   }
+  window.goldShared = { tip: showTip, token: () => token.points[token.points.length - 1] || null };   // for gold-forecast.js
   function drawToken() {
+    if (window.goldForecast) window.goldForecast();   // the forecast card starts from the same price
     const el = $('token'), pts = token.points;
     if (!pts.length) {
       el.innerHTML = `<p class="empty">${tokenDone ? 'No token price could be loaded: wowtoken.app did not answer. The page tries again every few minutes.' : 'Loading the token price…'}</p>`;

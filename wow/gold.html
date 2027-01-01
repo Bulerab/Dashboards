@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="wow.css?v=22">
-<link rel="stylesheet" href="gold.css?v=22">
+<link rel="stylesheet" href="wow.css?v=23">
+<link rel="stylesheet" href="gold.css?v=23">
 </head>
 <body data-page="gold">
 <div class="container">
@@ -29,6 +29,28 @@
   <div class="card token-card">
     <div class="card-head"><h2>WoW Token</h2><span class="hint">US region, current price and 24-hour trend</span></div>
     <div class="token" id="token"><p class="empty">Loading the token price…</p></div>
+  </div>
+  <div class="card" id="fc-card">
+    <div class="card-head"><h2>WoW Token forecast</h2><span class="hint">US region, an estimate from past patches</span></div>
+    <p class="empty" id="fc-msg">Loading the forecast…</p>
+    <div id="fc-body" hidden>
+      <div class="fc-calls" id="fc-calls"></div>
+      <p class="hint warn" id="fc-note" hidden></p>
+      <div class="filters fc-pick"><button type="button" class="chip" data-fcrange="year">Past year</button><button type="button" class="chip" data-fcrange="all">All since 2020</button><button type="button" class="chip" id="fc-minor">Minor patches</button></div>
+      <div id="fc-chart"></div>
+      <div class="fc-legend" id="fc-legend"></div>
+      <p class="fc-ctx"><b>Expansion launches have brought the biggest drops.</b> From the peak before launch to the low 3 to 10 weeks after it, the price fell 30% in Shadowlands, 41% in Dragonflight, 46% in The War Within and 35% in Midnight. The next expansion, The Last Titan, has no release date yet (Blizzard said it will be revealed after 12.2), so it is not in this projection.</p>
+      <details class="more-box"><summary>How this projection works</summary><div class="fc-how">
+        <p><b>This is an estimate based on how the price moved around past patches, not a guarantee.</b> It takes the latest token price and applies the average path the US price followed around past major patches (x.1 and x.2). The shaded band is the middle half of those cases. Its width is measured from about six weeks before release, so near and after the patch it overstates how far the price may move in the next few days.</p>
+        <p id="fc-mid"></p>
+        <ul>
+          <li><b>Expansions:</b> the price peaked 1 to 9 weeks before launch, often around the pre-patch, then fell.</li>
+          <li><b>Major patches, 9.1 to 12.1:</b> flat or slightly higher into the patch, then a dip. The low within 8 weeks was 2% to 22% below the release-day price (about 9% in the middle case), usually 3 to 5 weeks after release. Five of the seven dipped clearly; 10.1 and 11.2 barely did.</li>
+          <li><b>Minor patches (x.x.5 and x.x.7):</b> no consistent pattern, so they are not used.</li>
+        </ul>
+        <p>Sources:</p><ul id="fc-src"></ul></div></details>
+      <details class="more-box"><summary>The numbers and dates as tables</summary><div class="fc-how fc-tables table-wrap" id="fc-table"></div></details>
+    </div>
   </div>
   <div class="stats-grid" id="glance"></div>
   <div class="card">
@@ -239,9 +261,10 @@
 </div>
 <div id="tip"></div>
 <div id="toast" role="status"></div>
-<script src="shell.js?v=22"></script>
-<script src="gold.js?v=22"></script>
-<script src="gold-extras.js?v=22"></script>
-<script src="gold-run.js?v=22"></script>
+<script src="shell.js?v=23"></script>
+<script src="gold.js?v=23"></script>
+<script src="gold-extras.js?v=23"></script>
+<script src="gold-forecast.js?v=23"></script>
+<script src="gold-run.js?v=23"></script>
 </body>
 </html>
