@@ -26,6 +26,8 @@ const profitCls = n => (n == null ? 'dim' : n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 /** Gold a day from one recipe if you take a fifth of the region's daily sales (at most 50 a day). */
 const dayGold = (each, soldPerDay) => (each == null || soldPerDay == null ? null : each * Math.min(soldPerDay * 0.2, 50));
 const extras = () => { if (window.goldExtras) window.goldExtras(); };   // charts, token card and highlights (gold-extras.js)
+let RUN = null;   // the worked-out shopping list: null while loading, { empty: true } with nothing on the list
+const runHook = () => { if (window.goldRun) window.goldRun(); };        // run panel, game pastes and checklist (gold-run.js)
 
 function toast(msg, bad) {
   const t = $('toast');
@@ -212,20 +214,20 @@ const sellEach = id => { const m = calcIndex.mat[id]; const p = m && m.ah != nul
 
 /** Cheapest way to get n of an item at this quantity: buy, vendor, craft, mill or trade.
  *  Works with the real AH listings, so a big buy can tip it towards milling or crafting. */
-function bestWay(id, n, depth, memo) {
+function bestWay(id, n, depth, memo, goblin) {
   const key = id + '|' + Math.ceil(n) + '|' + depth;
   if (memo[key]) return memo[key];
   const ix = calcIndex, m = ix.mat[id], opts = [];
   n = Math.ceil(n);
   if (m && m.mine != null) { const r = { way: 'Farm (my cost)', cost: m.mine * n }; memo[key] = r; return r; }
   const ah = ahBuy(id, n); if (ah) opts.push({ way: 'Buy on AH', cost: ah.total });
-  const v = ix.vendor[id]; if (v) opts.push({ way: 'Vendor', cost: (DATA_GOBLIN() ? v.pay : v.price) * n });
+  const v = ix.vendor[id]; if (v) opts.push({ way: 'Vendor', cost: vendorPrice(v, goblin) * n });
   if (depth < 5) {
     const r = ix.craftOf[id];
     if (r) {
       const fx = craftFx(r), crafts = Math.ceil(n / ((r.yield || 1) * fx.yieldX));
       let c = 0, ok = true;
-      (ix.reag[r.rid] || []).forEach(x => { const b = bestWay(x.id, x.q * crafts * fx.reagX, depth + 1, memo); if (b.cost == null) ok = false; else c += b.cost; });
+      (ix.reag[r.rid] || []).forEach(x => { const b = bestWay(x.id, x.q * crafts * fx.reagX, depth + 1, memo, goblin); if (b.cost == null) ok = false; else c += b.cost; });
       if (ok) opts.push({ way: 'Craft it', cost: c });
     }
     DATA.milling.filter(x => x.pigmentId === id).forEach(x => {
@@ -235,14 +237,14 @@ function bestWay(id, n, depth, memo) {
       opts.push({ way: 'Mill herbs', cost: Math.max(0, herb.total - spare), mill: x });
     });
     const t = ix.trade[id];
-    if (t && ix.umbralId && id !== ix.umbralId) { const b = bestWay(ix.umbralId, n * t.umbral, depth + 1, memo); if (b.cost != null) opts.push({ way: 'Ink trader', cost: b.cost }); }
+    if (t && ix.umbralId && id !== ix.umbralId) { const b = bestWay(ix.umbralId, n * t.umbral, depth + 1, memo, goblin); if (b.cost != null) opts.push({ way: 'Ink trader', cost: b.cost }); }
   }
   opts.sort((a, b) => a.cost - b.cost);
   const r = opts[0] || { way: 'No price', cost: null };
   memo[key] = r;
   return r;
 }
-const DATA_GOBLIN = () => $('calc-goblin').checked;
+const vendorPrice = (v, goblin) => (goblin && v.pay != null ? v.pay : v.price);   // pay = the Goblin price
 
 function calcPlan(d, targets, goblin) {
   const ix = calcIndex, memo = {};
@@ -263,7 +265,7 @@ function calcPlan(d, targets, goblin) {
     const next = {};
     Object.keys(level).forEach(key => {
       const id = Number(key), need = Math.ceil(level[key] - 1e-9);
-      const best = bestWay(id, need, 0, memo), way = best.way;
+      const best = bestWay(id, need, 0, memo, goblin), way = best.way;
       if (way === 'Craft it') {
         const r = ix.craftOf[id], fx = craftFx(r), crafts = Math.ceil(need / ((r.yield || 1) * fx.yieldX));
         if (fx.reagX < 1) plan.boosted = true;
@@ -303,7 +305,7 @@ function calcPlan(d, targets, goblin) {
     });
   });
   // prices: AH through the real listings, vendors at the (Goblin) price
-  const vendorEach = id => { const v = ix.vendor[id]; return v ? (goblin ? v.pay : v.price) : null; };
+  const vendorEach = id => { const v = ix.vendor[id]; return v ? vendorPrice(v, goblin) : null; };
   plan.ahRows = Object.keys(plan.ah).map(id => { const qty = Math.ceil(plan.ah[id] - 1e-9), b = ahBuy(Number(id), qty);
     return { id: Number(id), name: ix.names[id] || ('Item ' + id), qty, each: b ? b.each : null, total: b ? b.total : null, lowest: b ? b.lowest : null, top: b ? b.top : null, short: b ? b.short : 0 }; })
     .filter(r => r.qty > 0).sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
@@ -313,12 +315,22 @@ function calcPlan(d, targets, goblin) {
   plan.missing = plan.ahRows.filter(r => r.each == null).length + Object.keys(plan.unknown).length;
   return plan;
 }
+const netCost = p => p.cost - p.spareValue;   // spare pigments get sold, so they count against the cost
+/** The plan at Goblin prices: worked out afresh, so items can move from the AH to a vendor.
+ *  If shared mills make that dearer than the normal plan with its vendor items discounted, the latter is used. */
+function goblinPlan(d, targets, base) {
+  const fresh = calcPlan(d, targets, true);
+  const rows = base.vendorRows.map(r => Object.assign({}, r, { each: vendorPrice(calcIndex.vendor[r.id], true) }));
+  const off = base.vendorRows.reduce((s, r, i) => s + ((r.each || 0) - (rows[i].each || 0)) * r.qty, 0);
+  const same = Object.assign({}, base, { vendorRows: rows, cost: base.cost - off });
+  return netCost(same) < netCost(fresh) - 1e-6 ? same : fresh;
+}
 
 function copyBtn(text, label) { return `<button type="button" class="copy" data-copy="${esc(text)}">${label || 'Copy'}</button>`; }
 
 /* ------------------------------------------------------------------ running shopping list
  * Add from the tables or the picker; adding the same item again adds to its count. Saved in this browser. */
-const CART_KEY = 'wowGoldCart';
+const CART_KEY = 'wowGoldCart', GOBLIN_KEY = 'wowGoldGoblin';
 let cart = [];
 try { cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]').filter(c => c && c.key && c.qty > 0); } catch (e) { cart = []; }
 const saveCart = () => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) { /* storage blocked */ } };
@@ -367,9 +379,13 @@ function renderCalc() {
   renderCart(d, items);
   if (!items.length) {
     $('calc-out').innerHTML = '<p class="empty">Your list is empty. Tick crafts in the plan above, use <b>Add</b> on Glyphs &amp; Marks or Other Professions, or pick something here.</p>';
+    RUN = { empty: true }; runHook();
     return;
   }
-  const plan = calcPlan(d, items.map(x => ({ target: x.t, qty: x.c.qty })), goblin);
+  // Both plans, whichever is shown: the difference is what the Goblin Mage saves (less than a copper is rounding)
+  const targets = items.map(x => ({ target: x.t, qty: x.c.qty }));
+  const base = calcPlan(d, targets, false), gob = goblinPlan(d, targets, base), plan = goblin ? gob : base;
+  const diff = netCost(base) - netCost(gob), saving = diff >= 0.0001 && gob.vendorRows.length ? diff : 0;
   const ix = calcIndex;
 
   const recipes = items.filter(x => x.t.kind === 'recipe');
@@ -387,63 +403,56 @@ function renderCalc() {
   </div>`;
 
   const ahTable = plan.ahRows.length ? `<div class="calc-block"><h3>Buy on the Auction House ${copyBtn(plan.ahRows.map(x => x.name).join('\n'), 'Copy all names')}</h3>
-    <table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num" title="Average over the cheapest listings you'd buy">Price each (avg)</th><th class="num">Total</th></tr></thead><tbody>${plan.ahRows.map(x => `<tr>
+    <table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num" title="Average over the cheapest listings you'd buy">Price each (avg)</th><th class="num">Total</th></tr></thead><tbody>${plan.ahRows.map(x => `<tr data-tick="ah:${x.id}:${x.qty}">
       <td>${itemLink(x.id, x.name)}${copyBtn(x.name)}</td><td class="num">${int(x.qty)}</td><td class="num">${x.each == null ? '<span class="dim">not listed</span>' : (x.each < 0.01 ? '&lt;0.01g' : g(x.each))
         + (x.top != null && x.top > x.lowest * 1.05 ? `<div class="sub">${g(x.lowest)} up to ${g(x.top)}</div>` : '')
         + (x.short ? `<div class="sub warn">only ${int(x.qty - x.short)} listed cheaply</div>` : '')}</td>
       <td class="num">${x.total == null ? '' : g(x.total)}</td></tr>`).join('')}</tbody></table></div>` : '';
 
-  const vendorTable = plan.vendorRows.length ? `<div class="calc-block"><h3>Buy from a vendor${goblin ? ' (Goblin price)' : ''} ${copyBtn(plan.vendorRows.map(x => x.name).join('\n'), 'Copy all names')}</h3>
-    <table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">Price each</th><th class="num">Total</th></tr></thead><tbody>${plan.vendorRows.map(x => `<tr>
+  const vendorTable = plan.vendorRows.length ? `<div class="calc-block"><h3>Buy from a vendor${goblin && saving > 0 ? ' (Goblin price)' : ''} ${copyBtn(plan.vendorRows.map(x => x.name).join('\n'), 'Copy all names')}</h3>
+    <table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">Price each</th><th class="num">Total</th></tr></thead><tbody>${plan.vendorRows.map(x => `<tr data-tick="v:${x.id}:${x.qty}">
       <td>${itemLink(x.id, x.name)}${copyBtn(x.name)}</td><td class="num">${int(x.qty)}</td><td class="num">${x.each == null ? '' : (x.each < 0.01 ? '&lt;0.01g' : g(x.each))}</td>
       <td class="num">${x.each == null ? '' : (x.each * x.qty < 0.01 ? '&lt;0.01g' : g(x.each * x.qty))}</td></tr>`).join('')}</tbody></table></div>` : '';
 
   // Steps grouped by the character who does them: miller first, then the scribe, then other crafters
   const scribe = d.character || 'Scribe';
   const miller = (d.crafters || []).some(c => c.name === MILL_TOON) ? MILL_TOON : scribe;
-  const who = {};   // toon -> { section -> [html] }
-const shortPig = n => String(n).replace(/ Pigment$/, '');
+  const who = {};   // toon -> { section -> [{ key (for the tick), text (game paste), sub (run sheet), html }] }
+  const shortPig = n => String(n).replace(/ Pigment$/, '');
   const line = (verb, name, qty, right) => `<span class="st-n" title="${esc(verb + ' ' + name)}"><span class="st-v">${verb}</span> ${esc(name)}</span><span class="st-q">${qty}</span><span class="st-r">${right || ''}</span>`;
-  const put = (toon, sec, html) => { ((who[toon] = who[toon] || {})[sec] = who[toon][sec] || []).push(html); };
+  const put = (toon, sec, key, text, html, sub) => { ((who[toon] = who[toon] || {})[sec] = who[toon][sec] || []).push({ key, text, html, sub: sub || '' }); };
   Object.values(plan.mills).forEach(m => {
     const used = m.out.filter(x => x.used), sold = m.out.filter(x => x.sell);
-    put(miller, 'Milling', line('Mill', m.herb, '× ' + int(m.mills * 5), `<span class="dim">${int(m.mills)} mills</span>`)
+    const pigs = (label, list, k) => (list.length ? [label + ' ' + list.map(x => `${x[k]} ${shortPig(x.name)}`).join(', ')] : []);
+    const sub = [].concat(pigs('makes', m.out, 'got'), pigs('keep', used, 'used'), pigs('sell', sold, 'sell')).join('; ');
+    put(miller, 'Milling', `m:${m.herbId}:${m.mills}`, `Mill ${m.herb} x${m.mills * 5}`, line('Mill', m.herb, '× ' + int(m.mills * 5), `<span class="dim">${int(m.mills)} mills</span>`)
       + `<div class="st-sub"><span>Makes</span>${m.out.map(x => `${int(x.got)} ${esc(shortPig(x.name))}`).join(' · ')}</div>`
       + (used.length ? `<div class="st-sub"><span>Keep</span>${used.map(x => `<b>${int(x.used)} ${esc(shortPig(x.name))}</b>`).join(' · ')}</div>` : '')
-      + (sold.length ? `<div class="st-sub"><span>Sell</span>${sold.map(x => `${int(x.sell)} ${esc(shortPig(x.name))} <span class="pos">~${g(x.value)}</span>`).join(' · ')}</div>` : ''));
+      + (sold.length ? `<div class="st-sub"><span>Sell</span>${sold.map(x => `${int(x.sell)} ${esc(shortPig(x.name))} <span class="pos">~${g(x.value)}</span>`).join(' · ')}</div>` : ''), sub);
   });
-  if (Object.keys(plan.mills).length && miller !== scribe) put(miller, 'Milling', line('Send', 'pigments to ' + scribe, '', '<span class="dim">bank / mail</span>'));
-  Object.keys(plan.trades).forEach(id => { const t = ix.trade[id]; put(scribe, 'Inks', line('Trade for', t.name, '× ' + int(plan.trades[id]), `<span class="dim">${int(plan.trades[id] * t.umbral)} Umbral Ink</span>`)); });
+  if (Object.keys(plan.mills).length && miller !== scribe) put(miller, 'Milling', `send:${Object.values(plan.mills).map(m => m.mills).join('-')}`, 'Send pigments to ' + scribe, line('Send', 'pigments to ' + scribe, '', '<span class="dim">bank / mail</span>'));
+  Object.keys(plan.trades).forEach(id => { const t = ix.trade[id]; put(scribe, 'Inks', `t:${id}:${plan.trades[id]}`, `Trade for ${t.name} x${plan.trades[id]}`, line('Trade for', t.name, '× ' + int(plan.trades[id]), `<span class="dim">${int(plan.trades[id] * t.umbral)} Umbral Ink</span>`)); });
   Object.keys(plan.crafts).forEach(id => { const rr = ix.craftOf[id]; const who2 = rr && rr.who ? rr.who : scribe;
-    put(who2, rr && rr.prof && rr.prof !== 'Inscription' ? 'Materials' : 'Inks', line('Craft', rr ? rr.name : ix.names[id], '× ' + int(plan.crafts[id]), rr && rr.yield > 1 ? `<span class="dim">makes ${int(plan.crafts[id] * rr.yield)}</span>` : '')); });
+    put(who2, rr && rr.prof && rr.prof !== 'Inscription' ? 'Materials' : 'Inks', `c:${id}:${plan.crafts[id]}`, `Craft ${rr ? rr.name : ix.names[id]} x${plan.crafts[id]}`, line('Craft', rr ? rr.name : ix.names[id], '× ' + int(plan.crafts[id]), rr && rr.yield > 1 ? `<span class="dim">makes ${int(plan.crafts[id] * rr.yield)}</span>` : '')); });
   plan.finals.forEach(f => { const r = f.recipe || {}, toon = r.who || scribe, prof = r.prof || 'Inscription';
     const sec = prof === 'Inscription' ? (/^Mark/i.test(f.name) ? 'Marks' : /^Glyph/i.test(f.name) ? 'Glyphs' : 'Inscription') : prof;
-    put(toon, sec, line('Craft', f.name, '× ' + int(f.qty), r.price != null ? `<span class="dim">post</span> ${g(r.price)}` : '')); });
-  Object.keys(plan.farm).forEach(id => put(scribe, 'From your bags', line('Use', ix.names[id], '× ' + int(plan.farm[id]), '<span class="dim">farmed</span>')));
+    put(toon, sec, `f:${f.name}:${f.qty}`, `Craft ${f.name} x${f.qty}`, line('Craft', f.name, '× ' + int(f.qty), r.price != null ? `<span class="dim">post</span> ${g(r.price)}` : '')); });
+  Object.keys(plan.farm).forEach(id => put(scribe, 'From your bags', `bag:${id}:${plan.farm[id]}`, `Use ${ix.names[id]} x${plan.farm[id]}`, line('Use', ix.names[id], '× ' + int(plan.farm[id]), '<span class="dim">farmed</span>')));
   const ORDER = ['Milling', 'Materials', 'Inks', 'Glyphs', 'Marks', 'Inscription'];
   const toons = Object.keys(who).sort((x, y) => (x === miller ? -1 : y === miller ? 1 : 0) || (x === scribe ? -1 : y === scribe ? 1 : 0) || x.localeCompare(y));
-  const stepsHtml = toons.length ? `<div class="st-title">What to do, by character</div><div class="st-wrap">${toons.map((toon, ti) => `<div class="calc-block st-toon">
-      <h3>${ti + 1}. ${esc(toon)}</h3>${Object.keys(who[toon]).sort((x, y) => (ORDER.indexOf(x) + 1 || 99) - (ORDER.indexOf(y) + 1 || 99))
-        .map(sec => `<div class="st-sec">${esc(sec)}</div><ol class="steps">${who[toon][sec].map(h => `<li>${h}</li>`).join('')}</ol>`).join('')}</div>`).join('')}</div>` : '';
+  const steps = toons.map(toon => ({ toon, secs: Object.keys(who[toon]).sort((x, y) => (ORDER.indexOf(x) + 1 || 99) - (ORDER.indexOf(y) + 1 || 99)).map(sec => ({ sec, rows: who[toon][sec] })) }));
+  const stepsHtml = steps.length ? `<div class="st-title">What to do, by character</div><div class="st-wrap">${steps.map((s, ti) => `<div class="calc-block st-toon">
+      <h3>${ti + 1}. ${esc(s.toon)}</h3>${s.secs.map(x => `<div class="st-sec">${esc(x.sec)}</div><ol class="steps">${x.rows.map(r => `<li data-tick="${esc(r.key)}">${r.html}</li>`).join('')}</ol>`).join('')}</div>`).join('')}</div>` : '';
 
-  // Waypoints for TomTom's /ttpaste (ZygorRoute hands them to Zygor's travel system). Home city first.
-  const stops = {};
-  const addStop = (st, what) => {
-    if (!st || !st.npc || st.x == null || st.y == null) return false;
-    const k = st.npc + '|' + st.zone;
-    (stops[k] = stops[k] || { npc: st.npc, zone: st.zone, x: st.x, y: st.y, items: [] }).items.push(what);
-    return true;
-  };
-  const noStop = [];
-  plan.vendorRows.forEach(x => { if (!addStop(ix.vendor[x.id], x.name)) noStop.push(x.name); });
-  if (Object.keys(plan.trades).length) addStop(d.inkStop, 'ink trades');
-  const stopList = Object.values(stops).sort((a, b) => (a.zone === HOME_CITY ? -1 : b.zone === HOME_CITY ? 1 : a.zone.localeCompare(b.zone)));
-  const wayLines = stopList.map(st => `/way ${st.zone} ${st.x} ${st.y} ${st.npc}: ${st.items.join(', ')}`);
-  // One paste block: clear TomTom and Zygor's arrow, then add every stop (home city first)
-  const pasteBlock = ['/way reset all', '/run ZGV.Pointer:ClearWaypoints("manual")'].concat(wayLines).join('\n');
-  const wayHtml = wayLines.length ? `<div class="calc-block"><h3>Vendor stops <span>${copyBtn('/ttpaste', '1. Copy /ttpaste')} ${copyBtn(pasteBlock, '2. Copy stops')}</span></h3>
-    <pre class="way">${esc(pasteBlock)}</pre>
-    <p class="calc-note">In game: paste <b>/ttpaste</b> into chat, then paste the stops into the window and press Ctrl+Enter. It clears old TomTom and Zygor waypoints first, then adds ${wayLines.length} stop${wayLines.length > 1 ? 's' : ''}; Zygor's arrow takes you there. Type <b>/cway</b> to switch the arrow to the closest stop.${noStop.length ? ' No saved vendor location for: ' + esc(noStop.join(', ')) + ' (add one on the gold sheet\'s Vendor tab).' : ''}</p></div>` : '';
+  // Everything gold-run.js needs for the game pastes, the run panel and the checklist
+  const unknown = Object.keys(plan.unknown).map(id => ({ id: Number(id), name: ix.names[id] || ('Item ' + id), qty: Math.ceil(plan.unknown[id] - 1e-9) }));
+  const sells = recipes.map(x => { const e = exitOf(x.t.recipe, d.ahCut); return { key: `s:${x.c.key}:${x.c.qty}`, name: x.t.name, qty: x.c.qty, how: e ? e.how : '', price: x.t.recipe.price }; });
+  Object.values(plan.mills).forEach(m => m.out.filter(x => x.sell).forEach(x => sells.push({ key: `sp:${m.herbId}:${x.id}:${x.sell}`, name: x.name, qty: x.sell, how: 'Sell', price: x.value ? x.value / x.sell / (1 - d.ahCut) : null, spare: true })));
+  const trades = Object.keys(plan.trades).map(id => ({ key: `t:${id}:${plan.trades[id]}`, name: ix.trade[id].name, qty: plan.trades[id] }));
+  // With a saving, "vendor only" is the Goblin plan's vendor list; moved = what that plan buys from a vendor and the normal one doesn't
+  const baseQty = {}; base.vendorRows.forEach(x => { baseQty[x.id] = x.qty; });
+  const gobVendor = saving > 0 ? gob.vendorRows : null, moved = (gobVendor || []).filter(x => x.qty > (baseQty[x.id] || 0)).map(x => x.name);
+  RUN = { count: items.length, cost: plan.cost, profit, goblin, saving, gobVendor, moved, ah: plan.ahRows, vendor: plan.vendorRows, trades, unknown, steps, sells };
 
   const notes = [];
   if (deCount.length) notes.push(`Disenchanting pays more than selling for ${esc(deCount.join(', '))}, so those are counted at their disenchant value (a best guess from the gold sheet's Disenchant tab).`);
@@ -453,9 +462,10 @@ const shortPig = n => String(n).replace(/ Pigment$/, '');
   if (plan.boosted) { const cs = d.craftStats; notes.push(`Newer recipes (${esc(cs.exps.join(', '))}) assume ${Math.round(cs.resChance * 100)}% resourcefulness saving ${Math.round(cs.resSave * 100)}% and ${Math.round(cs.mcChance * 100)}% multicraft; set your real numbers on the gold sheet's Settings tab.`); }
   if (Object.keys(plan.mills).length) notes.push('Milling uses average yields, so you may get a few more or less pigment than shown.');
   if (plan.missing) notes.push(`${plan.missing} item(s) have no price right now, so the cost is missing them.`);
-  if (goblin && plan.vendorRows.length) notes.push('Goblin prices apply at vendors with a reputation (city and profession suppliers).');
-  $('calc-out').innerHTML = sum + ahTable + vendorTable + wayHtml + stepsHtml + (notes.length ? `<p class="calc-note">${notes.join(' ')}</p>` : '');
+  if (goblin && saving > 0) notes.push('Goblin prices apply at vendors with a reputation (city and profession suppliers).');
+  $('calc-out').innerHTML = sum + ahTable + vendorTable + stepsHtml + (notes.length ? `<p class="calc-note">${notes.join(' ')}</p>` : '');
   tickify();
+  runHook();
 }
 
 function setupCalc(d) {
@@ -467,7 +477,10 @@ function setupCalc(d) {
   sel.innerHTML = `<optgroup label="Glyphs and marks you know (best profit first)">${known.map(r => `<option value="r:${r.rid}">${esc(r.name)}${r.profit != null ? ' (' + g(r.profit) + ' each)' : ''}</option>`).join('')}</optgroup>
     <optgroup label="Inks and pigments">${items.map(m => `<option value="i:${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`;
   if (prev && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
-  if (!setupCalc.done) { $('calc-goblin').checked = !!d.goblin; setupCalc.done = true; }
+  if (!setupCalc.done) {   // your last choice in this browser, or the gold sheet's setting
+    let gob = null; try { gob = localStorage.getItem(GOBLIN_KEY); } catch (e) { /* storage blocked */ }
+    $('calc-goblin').checked = gob == null ? !!d.goblin : gob === '1'; setupCalc.done = true;
+  }
   renderCalc();
 }
 
@@ -588,7 +601,10 @@ function render(d, live, when) {
   extras();
 }
 
-$('calc-goblin').addEventListener('input', renderCalc);
+$('calc-goblin').addEventListener('input', e => {
+  try { localStorage.setItem(GOBLIN_KEY, e.target.checked ? '1' : '0'); } catch (er) { /* storage blocked */ }
+  renderCalc();
+});
 /* ------------------------------------------------------------------ export for Kona's Addon
  * One paste for the in-game craft list (/kona craft -> Import). Lines, fields split by ^ (no | : WoW reads it as a code):
  *   R^itemID^name^profit^soldPerDay^saleRate^price^prof^who^yield^kind   (kind: sell / reagent)
@@ -700,25 +716,42 @@ $('calc-card').addEventListener('change', e => {
 });
 $('calc-card').addEventListener('click', e => {
   const rm = e.target.closest('[data-remove]');
-  if (rm) { cart = cart.filter(x => x.key !== rm.dataset.remove); saveCart(); renderCalc(); return; }
+  if (rm) {
+    cart = cart.filter(x => x.key !== rm.dataset.remove);
+    if (!cart.length) { bought = {}; saveBought(); }   // an emptied list starts fresh, same as Clear list
+    saveCart(); renderCalc(); return;
+  }
   const clr = e.target.closest('[data-cart-clear]');
   if (clr) {   // two clicks so a stray tap doesn't wipe the list
     if (clr.dataset.armed) { cart = []; bought = {}; saveBought(); saveCart(); renderCalc(); toast('Shopping list cleared'); }
     else { clr.dataset.armed = '1'; clr.textContent = 'Click again to clear'; setTimeout(() => { if (clr.isConnected) { delete clr.dataset.armed; clr.textContent = 'Clear list'; } }, 3000); }
-    return;
   }
-  const b = e.target.closest('[data-copy]');
-  if (!b) return;
-  const text = b.getAttribute('data-copy');
-  const done = () => { b.classList.add('done'); const t = b.textContent; b.textContent = 'Copied'; setTimeout(() => { b.classList.remove('done'); b.textContent = t; }, 1200); };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
-  else fallbackCopy(text, done);
 });
-function fallbackCopy(text, done) {
+// Copy buttons anywhere on the page
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]');
+  if (b) copyText(b.getAttribute('data-copy'), b);
+});
+/** Copy text and show "Copied" on the button (b may be null). after() runs once it worked, fail() when the browser refused. */
+function copyText(text, b, after, fail) {
+  const done = () => {
+    if (b) {
+      if (b.dataset.label == null) b.dataset.label = b.textContent;   // a second click must not save "Copied" as the label
+      b.classList.add('done'); b.textContent = 'Copied'; clearTimeout(b.copyT);
+      b.copyT = setTimeout(() => { b.classList.remove('done'); b.textContent = b.dataset.label; delete b.dataset.label; }, 1200);
+    }
+    if (after) after();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done, fail));
+  else fallbackCopy(text, done, fail);
+}
+function fallbackCopy(text, done, fail) {
   const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
   document.body.appendChild(t); t.select();
-  try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed; select the name and copy it by hand', true); }
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { /* refused */ }
   t.remove();
+  if (ok) done(); else if (fail) fail(); else toast('Copy was blocked: select the text and press Ctrl+C', true);
 }
 $('gcrafters').addEventListener('click', e => {
   const b = e.target.closest('.tier-toggle');
@@ -840,23 +873,37 @@ function planPool(d) {
 }
 function planList(d) {
   const score = p => p.each * p.qty * Math.min(1, (p.r.saleRate || 0.3) * 2);
-  return planPool(d).sort((a, b) => score(b) - score(a)).slice(0, 12);
+  return planPool(d).sort((a, b) => score(b) - score(a)).slice(0, 12).map(p => (planNums[p.key] ? Object.assign(p, { qty: planNums[p.key] }) : p));
+}
+const planNums = {};   // amounts typed into the plan, kept while the page is open
+function planTot(list) {
+  const on = list.filter(p => !planOff.has(p.key));
+  const total = on.reduce((s, p) => s + p.each * p.qty, 0), cost = on.reduce((s, p) => s + (p.r.cost || 0) * p.qty, 0);
+  return `<span><small>Buy &amp; craft</small><b>${g(Math.round(cost))}</b></span><span class="op">+</span><span><small>Profit</small><b class="pos">${g(Math.round(total))}</b></span><span class="op">=</span><span><small>Sells for (after AH cut)</small><b>${g(Math.round(cost + total))}</b></span>`;
 }
 function planCard(d) {
   const list = planList(d);
-  if (!list.length) { $('plan').innerHTML = '<p class="empty">Nothing worth crafting at today\'s prices.</p>'; return; }
-  const on = list.filter(p => !planOff.has(p.key));
-  const total = on.reduce((s, p) => s + p.each * p.qty, 0), cost = on.reduce((s, p) => s + (p.r.cost || 0) * p.qty, 0);
+  if (!list.length) { $('plan').innerHTML = '<p class="empty">Nothing worth crafting at today\'s prices.</p>'; runHook(); return; }
   $('plan').innerHTML = `<div class="pl-list">${list.map(p => `<label class="pl-row${planOff.has(p.key) ? ' off' : ''}">
       <input type="checkbox" data-plan="${esc(p.key)}"${planOff.has(p.key) ? '' : ' checked'}>${icoFor(p.r.id)}
       <span class="pl-n">${itemLink(p.r.id, p.r.name)}<small>${esc(p.prof)}${p.de ? ' · disenchant it' : ''}</small></span>
       <span class="pl-s"><small>Sold/day</small>${p.r.soldPerDay == null ? '—' : num1(p.r.soldPerDay)}</span>
       <span class="pl-s"><small>Each</small><b class="pos">${g(p.each)}</b></span>
       <span class="pl-q">× <input type="number" class="pl-qty" data-planqty="${esc(p.key)}" min="1" max="200" value="${p.qty}"></span>
-      <span class="pl-s pl-t"><small>If all sell</small><b class="pos">${g(p.each * p.qty)}</b></span></label>`).join('')}</div>
-    <div class="pl-foot"><div class="pl-tot"><span><small>Buy &amp; craft</small><b>${g(Math.round(cost))}</b></span><span class="op">+</span><span><small>Profit</small><b class="pos">${g(Math.round(total))}</b></span><span class="op">=</span><span><small>Sells for (after AH cut)</small><b>${g(Math.round(cost + total))}</b></span></div>
+      <span class="pl-s pl-t"><small>If all sell</small><b class="pos">${g(p.each * p.qty)}</b></span>
+      <button type="button" class="copy pl-go" data-startrun="${esc(p.key)}" title="Put just this craft on the shopping list and go to the run panel">Start a run</button></label>`).join('')}</div>
+    <div class="pl-foot"><div class="pl-tot">${planTot(list)}</div>
       <button type="button" class="copy" data-planadd>Add ticked to shopping list</button><button type="button" class="copy" data-planreplace>Replace shopping list with this plan</button></div>`;
+  runHook();
 }
+document.addEventListener('input', e => {   // a new amount updates the totals in place, so the box keeps focus
+  const k = e.target.dataset && e.target.dataset.planqty; if (!k || !DATA) return;
+  if (parseInt(e.target.value, 10) > 0) planNums[k] = clampQty(e.target.value); else delete planNums[k];
+  const list = planList(DATA), p = list.find(x => x.key === k), tot = document.querySelector('#plan .pl-tot'), cell = e.target.closest('.pl-row').querySelector('.pl-t b');
+  if (p && cell) cell.textContent = g(p.each * p.qty);
+  if (tot) tot.innerHTML = planTot(list);
+  runHook();
+});
 function planPicked() {
   return [...document.querySelectorAll('[data-plan]')].filter(x => x.checked).map(x => ({ key: x.dataset.plan, qty: clampQty((document.querySelector(`[data-planqty="${CSS.escape(x.dataset.plan)}"]`) || {}).value) }));
 }
@@ -897,7 +944,9 @@ function tickify() {
     const h = block.querySelector('h3'), title = h ? h.firstChild.textContent.trim() : '';
     let done = 0;
     rows.forEach(row => {
-      const k = title + '|' + row.textContent.replace(/Copy|\s+/g, ' ').trim().slice(0, 80);
+      // Ticks go by item and amount (data-tick), so a price change doesn't lose them; older ticks used the row's text
+      const old = title + '|' + row.textContent.replace(/Copy|\s+/g, ' ').trim().slice(0, 80), k = row.dataset.tick || old;
+      if (k !== old && bought[old]) { bought[k] = 1; delete bought[old]; saveBought(); }
       const on = !!bought[k]; if (on) done++;
       row.classList.toggle('got', on);
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'got-cb'; cb.checked = on; cb.dataset.got = k;

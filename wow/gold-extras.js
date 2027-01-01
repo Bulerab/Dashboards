@@ -162,7 +162,8 @@
     best = { plan: craft(c[0]), scribe: craft(ins), crafts: craft(oth), shuffles: shuf, farming: farm(f.find(x => x.view === 'farming')), goldfarms: farm(f.find(x => x.view === 'goldfarms')),
       boe: boe && one(`<b>${esc(boe.place)}</b> about <span class="pos">${whole(boe.gph)}</span> an hour`) };
     const tiles = [['plan', 'Craft'], ['shuffles', 'Shuffle'], ['farming', 'Gather'], ['goldfarms', 'Gold run'], ['boe', 'BOE run']].filter(([v]) => best[v]);
-    $('bestnow').innerHTML = tiles.length ? tiles.map(([v, l]) => `<a class="best" href="#${v}"><span>${l}</span><p>${best[v].html}</p></a>`).join('') : '<p class="empty">Waiting for prices.</p>';
+    $('bestnow').innerHTML = tiles.length ? tiles.map(([v, l]) => `<div class="best-w"><a class="best" href="#${v}"><span>${l}</span><p>${best[v].html}</p></a>${v === 'plan'
+      ? `<button type="button" class="copy go" data-startrun="${esc(c[0].p.key)}" data-qty="${c[0].p.qty}" title="Puts ${c[0].p.qty} on the shopping list and opens the run panel">Start a run: make ${c[0].p.qty}</button>` : ''}</div>`).join('') : '<p class="empty">Waiting for prices.</p>';
     document.querySelectorAll('[data-best]').forEach(el => { const b = best[el.dataset.best]; el.hidden = !b; if (b) el.innerHTML = '<span>Best right now</span><p>' + b.html + '</p>'; });
 
     const top = c.slice(0, 10).map(x => ({ label: x.p.r.name, sub: x.p.prof, value: x.day, tip: `<b>${esc(x.p.r.name)}</b><br>${g(x.p.each)} profit each<br>${num1(x.p.r.soldPerDay)} sold a day in the region` }));
@@ -193,7 +194,8 @@
     d.className = 'guide'; d.open = !closed.has(v);
     d.innerHTML = `<summary>How this works</summary><div class="gd-g"><div><span>What this is</span><p>${esc(t[0])}</p></div><div><span>Why it makes gold</span><p>${esc(t[1])}</p></div><div><span>Quick tip</span><p>${esc(t[2])}</p></div><div class="gd-best" data-best="${v}" hidden></div></div>`;
     d.addEventListener('toggle', () => { d.open ? closed.delete(v) : closed.add(v); saveLS('wowGoldGuidesClosed', [...closed]); });
-    sec.prepend(d);
+    const top = sec.querySelector('.run-top');   // the run panel stays first
+    if (top) top.after(d); else sec.prepend(d);
   });
 
   const savedToken = readLS(TOKEN_KEY, token);

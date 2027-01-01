@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="wow.css?v=21">
-<link rel="stylesheet" href="gold.css?v=21">
+<link rel="stylesheet" href="wow.css?v=22">
+<link rel="stylesheet" href="gold.css?v=22">
 </head>
 <body data-page="gold">
 <div class="container">
@@ -21,6 +21,11 @@
   <p class="sub" id="sub">Inscription glyphs and marks, priced from the Auction House every 2 hours</p>
 
   <section data-view="overview">
+  <div class="card run-top run-mini">
+    <div><h2>Today's gold run</h2><p id="rm-text">Waiting for prices.</p></div>
+    <div class="rs-b"><button type="button" class="copy go" data-jump="run-card">Open the run</button>
+      <button type="button" class="copy big" data-check-open>In-game checklist</button></div>
+  </div>
   <div class="card token-card">
     <div class="card-head"><h2>WoW Token</h2><span class="hint">US region, current price and 24-hour trend</span></div>
     <div class="token" id="token"><p class="empty">Loading the token price…</p></div>
@@ -47,6 +52,21 @@
   </section>
 
   <section data-view="plan">
+  <div class="card run-top" id="run-card">
+    <div class="card-head"><h2>Today's gold run</h2><span class="hint" id="run-sum">Four steps, from picking crafts to selling them</span></div>
+    <ol class="run-steps">
+      <li id="rs-1"><b><i>1</i>Pick crafts</b><p id="rs-1t">Waiting for prices.</p>
+        <div class="rs-b"><button type="button" class="copy go" id="rs-use" data-planadd title="Puts every ticked craft from today's plan on the shopping list">Use today's plan</button>
+          <button type="button" class="copy big" data-jump="plan-card">See the plan</button></div></li>
+      <li id="rs-2"><b><i>2</i>Shopping list</b><p id="rs-2t">Nothing on it yet.</p>
+        <div class="rs-b"><button type="button" class="copy big" data-jump="calc-card">Open the list</button></div></li>
+      <li id="rs-3"><b><i>3</i>Copy for game</b><p id="rs-3t">Needs a shopping list first.</p>
+        <div class="rs-b"><button type="button" class="copy go" data-copyrun="all" title="Auction House list, vendor stops and crafting steps in one copy">Copy for game</button>
+          <button type="button" class="copy big" data-jump="game-card">Options</button></div></li>
+      <li id="rs-4"><b><i>4</i>Buy, craft, sell</b><p id="rs-4t">Tick things off as you play.</p>
+        <div class="rs-b"><button type="button" class="copy big" data-check-open>In-game checklist</button></div></li>
+    </ol>
+  </div>
   <div class="card" id="plan-card">
     <div class="card-head"><h2>Today's craft plan</h2><span class="hint" id="plan-note">Known recipes that make gold and actually sell, with a sensible amount for each.</span></div>
     <div id="plan"><p class="empty">Loading…</p></div>
@@ -63,6 +83,31 @@
       </div></div>
     <div id="cart"></div>
     <div id="calc-out"></div>
+  </div>
+
+  <div class="card" id="game-card">
+    <div class="card-head"><h2>Copy for game</h2><span class="hint" id="gm-count"></span></div>
+    <p class="empty" id="gm-empty">Waiting for prices.</p>
+    <div id="gm-body" hidden>
+      <div class="rs-b">
+        <button type="button" class="copy go" data-copyrun="all" title="Paste everything: Auction House list, vendor stops and crafting steps">Copy for game</button>
+        <button type="button" class="copy big" data-copyrun="vendor" id="gm-vendor" title="Just the vendor items and vendor stops, for a second character">Copy vendor only</button>
+        <button type="button" class="copy big" data-copyrun="sheet" title="A plain list to read on a second screen or phone. Not for chat.">Copy run sheet (to read, not for chat)</button>
+      </div>
+      <p class="calc-note" id="gm-how"></p>
+      <p class="gm-gob" id="gm-goblin"></p>
+      <div class="gm-bar"><div class="filters" role="group" aria-label="Which paste to show"><button type="button" class="chip" data-gmshow="all">Everything</button><button type="button" class="chip" data-gmshow="vendor" id="gm-showv">Vendor only</button></div>
+        <label class="gm-l" for="gm-text">The whole paste (click it and press Ctrl+C if the buttons are blocked)</label></div>
+      <textarea id="gm-text" class="gm-box" rows="10" readonly spellcheck="false" wrap="off"></textarea>
+      <details class="more-box" data-keep="lines"><summary>No paste window? One line at a time, or a macro</summary><div class="gm-old">
+        <p class="calc-note" id="gm-line-how"></p>
+        <div class="gm-bar"><button type="button" class="copy big" data-copynext id="gm-next">Copy line 1</button>
+          <button type="button" class="copy big" data-copyrun="macro" id="gm-macro" title="The vendor stops only: a macro holds 255 characters" hidden>Copy as macro</button></div>
+        <ol class="gm-lines" id="gm-lines"></ol></div></details>
+      <details class="more-box" data-keep="sheet"><summary>Run sheet: the same lists as plain text, for reading</summary>
+        <textarea id="gm-sheet" class="gm-box" rows="16" readonly spellcheck="false" aria-label="Run sheet"></textarea></details>
+      <details class="more-box" data-keep="old"><summary>Stops only, for TomTom without Kona_Waypoints</summary><div class="gm-old" id="gm-old"></div></details>
+    </div>
   </div>
   </section>
 
@@ -182,10 +227,21 @@
   </section>
   </main>
 </div>
+<div class="runbar" id="runbar" role="region" aria-label="Shopping list summary" hidden>
+  <div class="rb-t"><span><small>On your list</small><b id="rb-n"></b></span><span><small>Cost</small><b id="rb-c"></b></span><span><small>Profit</small><b id="rb-p"></b></span></div>
+  <div class="rs-b"><button type="button" class="copy go" data-copyrun="all">Copy for game</button><button type="button" class="copy big" data-jump="run-card">Run</button><button type="button" class="copy big" data-check-open>Checklist</button></div>
+</div>
+<div class="run-check" id="run-check" hidden>
+  <div class="ck-top"><div><h1 id="ck-h" tabindex="-1">In-game checklist</h1><p id="ck-prog"></p></div>
+    <div class="rs-b"><button type="button" class="copy go" data-copyrun="all">Copy for game</button><button type="button" class="copy big" data-copyrun="vendor" id="ck-vendor">Vendor only</button>
+      <button type="button" class="copy big" data-copylink title="Opens this list on another device. Ticks are kept separately on each device.">Copy link for phone</button><button type="button" class="copy big" data-check-close>Close</button></div></div>
+  <div id="ck-body"></div>
+</div>
 <div id="tip"></div>
 <div id="toast" role="status"></div>
-<script src="shell.js?v=21"></script>
-<script src="gold.js?v=21"></script>
-<script src="gold-extras.js?v=21"></script>
+<script src="shell.js?v=22"></script>
+<script src="gold.js?v=22"></script>
+<script src="gold-extras.js?v=22"></script>
+<script src="gold-run.js?v=22"></script>
 </body>
 </html>

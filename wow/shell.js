@@ -14,7 +14,8 @@
   const page = PAGES.find(p => p.id === pageId) || PAGES[0];
   const SECTIONS = [...document.querySelectorAll('section[data-view]')];
   const VIEWS = [...new Set(SECTIONS.flatMap(el => el.dataset.view.split(' ')))];
-  const curView = () => { const h = location.hash.slice(1); return VIEWS.includes(h) ? h : VIEWS[0]; };
+  const isCheck = h => VIEWS.includes('plan') && /^checklist(\/|$)/.test(h);   // gold page: the in-game checklist (gold-run.js) sits on top of the plan view
+  const curView = () => { const h = location.hash.slice(1); return isCheck(h) ? 'plan' : VIEWS.includes(h) ? h : VIEWS[0]; };
   const amp = s => s.replace(/&/g, '&amp;');
   const MOON = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d98a"/><stop offset="1" stop-color="#4fbf7f"/></linearGradient></defs><path d="M26 5a15 15 0 1 0 9 26A13 13 0 0 1 26 5z" fill="url(#mg)"/><circle cx="31" cy="10" r="1.4" fill="#f6d98a"/><circle cx="35" cy="17" r=".9" fill="#c6ecd1"/></svg>';
 
@@ -63,6 +64,7 @@
     const h = location.hash.slice(1);
     if (h === 'main') return;   // the skip link, not a view
     paint();
+    if (isCheck(h)) return;
     const el = h && !VIEWS.includes(h) && document.getElementById(h);
     if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
   });
